@@ -8,6 +8,19 @@ service cloud.firestore {
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
+    function isAdmin() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+    }
+    function organizesEvent(eventId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/events/$(eventId))
+        && get(/databases/$(database)/documents/events/$(eventId)).data.organizerId == request.auth.uid;
+    }
+    function unchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
 
     // Public verification of certificates
     match /certificates/{certId} {
@@ -16,19 +29,33 @@ service cloud.firestore {
     }
 
     // Public view of published events and tickets
+    // The issuePassToken Cloud Function trusts organizerId, so only the
+    // organizer (or an admin) may create or change an event, and organizerId
+    // cannot be reassigned by the client.
     match /events/{eventId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.organizerId == request.auth.uid;
+      allow update: if (resource.data.organizerId == request.auth.uid && unchanged(['organizerId'])) || isAdmin();
+      allow delete: if resource.data.organizerId == request.auth.uid || isAdmin();
     }
     match /tickets/{ticketId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow create: if organizesEvent(request.resource.data.eventId) || isAdmin();
+      allow update, delete: if organizesEvent(resource.data.eventId) || isAdmin();
     }
 
     // Registrations & Bookings
+    // A registration must belong to the signed-in user, and only the server
+    // (Cloud Functions, which bypass these rules) may set the signed QR pass.
     match /registrations/{regId} {
       allow read: if true;
-      allow write: if isAuthenticated() || true; // allow public registration submission
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.get('qrPayload', '') == ''
+        && request.resource.data.status in ['PENDING', 'APPROVED', 'WAITLISTED'];
+      allow update: if organizesEvent(resource.data.eventId) && unchanged(['qrPayload', 'userId', 'eventId', 'bookingId'])
+        || isAdmin() && unchanged(['qrPayload']);
+      allow delete: if organizesEvent(resource.data.eventId) || isAdmin();
     }
 
     // Teams
@@ -38,9 +65,12 @@ service cloud.firestore {
     }
 
     // Users and organizations
+    // Users manage only their own profile and cannot make themselves ADMIN.
     match /users/{userId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow create: if isOwner(userId) && request.resource.data.role != 'ADMIN';
+      allow update: if isOwner(userId) && unchanged(['role']) || isAdmin();
+      allow delete: if isAdmin();
     }
     match /organizations/{orgId} {
       allow read: if true;
