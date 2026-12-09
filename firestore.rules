@@ -1,108 +1,388 @@
 rules_version = '2';
+
+// EasyBook Firestore security rules.
+//
+// Model (see docs/firestore-security.md):
+// - Platform role lives on users/{uid}.role and can only be changed by an ADMIN.
+// - Event access is scoped: the event's organizer (events/{id}.organizerId),
+//   platform ADMINs, and staff assigned via eventStaff/{eventId}_{uid}.
+// - Staff capabilities come from eventStaff.permissions; 'FULL_ACCESS' is the
+//   event-level organizer grant and only the event owner or an ADMIN can give it.
+// - Anything not matched below is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper functions
-    function isAuthenticated() {
+
+    // ---------- Identity ----------
+
+    function signedIn() {
       return request.auth != null;
     }
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+
+    function uid() {
+      return request.auth.uid;
     }
+
+    function userPath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function myRole() {
+      return signedIn() && exists(userPath(uid()))
+        ? get(userPath(uid())).data.get('role', null)
+        : null;
+    }
+
     function isAdmin() {
-      return isAuthenticated()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
-    }
-    function organizesEvent(eventId) {
-      return isAuthenticated()
-        && exists(/databases/$(database)/documents/events/$(eventId))
-        && get(/databases/$(database)/documents/events/$(eventId)).data.organizerId == request.auth.uid;
-    }
-    function unchanged(fields) {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+      return myRole() == 'ADMIN';
     }
 
-    // Public verification of certificates
-    match /certificates/{certId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
+    function isOrganizerRole() {
+      return myRole() in ['ORGANIZER', 'ADMIN'];
     }
 
-    // Public view of published events and tickets
-    // The issuePassToken Cloud Function trusts organizerId, so only the
-    // organizer (or an admin) may create or change an event, and organizerId
-    // cannot be reassigned by the client.
-    match /events/{eventId} {
-      allow read: if true;
-      allow create: if isAuthenticated() && request.resource.data.organizerId == request.auth.uid;
-      allow update: if (resource.data.organizerId == request.auth.uid && unchanged(['organizerId'])) || isAdmin();
-      allow delete: if resource.data.organizerId == request.auth.uid || isAdmin();
-    }
-    match /tickets/{ticketId} {
-      allow read: if true;
-      allow create: if organizesEvent(request.resource.data.eventId) || isAdmin();
-      allow update, delete: if organizesEvent(resource.data.eventId) || isAdmin();
+    function validRole(r) {
+      return r in ['ATTENDEE', 'ORGANIZER', 'VOLUNTEER', 'ADMIN'];
     }
 
-    // Registrations & Bookings
-    // A registration must belong to the signed-in user, and only the server
-    // (Cloud Functions, which bypass these rules) may set the signed QR pass.
-    match /registrations/{regId} {
-      allow read: if true;
-      allow create: if isAuthenticated()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.get('qrPayload', '') == ''
-        && request.resource.data.status in ['PENDING', 'APPROVED', 'WAITLISTED'];
-      allow update: if organizesEvent(resource.data.eventId) && unchanged(['qrPayload', 'userId', 'eventId', 'bookingId'])
-        || isAdmin() && unchanged(['qrPayload']);
-      allow delete: if organizesEvent(resource.data.eventId) || isAdmin();
+    // ---------- Field-change helpers ----------
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // Teams
-    match /teams/{teamId} {
-      allow read: if true;
-      allow write: if isAuthenticated() || true;
+    function onlyChanges(keys) {
+      return changed().hasOnly(keys);
     }
 
-    // Users and organizations
-    // Users manage only their own profile and cannot make themselves ADMIN.
+    function unchanged(keys) {
+      return !changed().hasAny(keys);
+    }
+
+    // ---------- Event scope ----------
+
+    function eventPath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId);
+    }
+
+    function eventExists(eventId) {
+      return exists(eventPath(eventId));
+    }
+
+    function eventData(eventId) {
+      return get(eventPath(eventId)).data;
+    }
+
+    function isEventOwner(eventId) {
+      return signedIn() && eventExists(eventId)
+        && eventData(eventId).organizerId == uid();
+    }
+
+    function staffPath(eventId) {
+      return /databases/$(database)/documents/eventStaff/$(eventId + '_' + uid());
+    }
+
+    function isEventStaff(eventId) {
+      return signedIn() && exists(staffPath(eventId));
+    }
+
+    // True if the caller is assigned to the event with any of the given
+    // permissions (FULL_ACCESS always counts).
+    function staffHas(eventId, perms) {
+      return isEventStaff(eventId)
+        && get(staffPath(eventId)).data.permissions.hasAny(perms.concat(['FULL_ACCESS']));
+    }
+
+    // Owner, ADMIN, or staff with full/organizer access.
+    function hasFullEventAccess(eventId) {
+      return isAdmin() || isEventOwner(eventId) || staffHas(eventId, []);
+    }
+
+    // Can change event configuration, tickets, forms, certificates.
+    function canManageEvent(eventId) {
+      return hasFullEventAccess(eventId) || staffHas(eventId, ['EVENT_SETTINGS']);
+    }
+
+    function canViewRegistrations(eventId) {
+      return hasFullEventAccess(eventId) || staffHas(eventId, [
+        'EVENT_SETTINGS', 'VIEW_REGISTRATIONS', 'APPROVE_REGISTRATION',
+        'REJECT_REGISTRATION', 'VIEW_ATTENDEES', 'CHECK_IN', 'QR_SCAN',
+        'SESSION_ATTENDANCE', 'MANUAL_ATTENDANCE', 'MASS_ATTENDANCE'
+      ]);
+    }
+
+    function canReviewRegistrations(eventId) {
+      return hasFullEventAccess(eventId)
+        || staffHas(eventId, ['APPROVE_REGISTRATION', 'REJECT_REGISTRATION']);
+    }
+
+    function canCheckIn(eventId) {
+      return hasFullEventAccess(eventId)
+        || staffHas(eventId, ['CHECK_IN', 'CHECK_OUT', 'RE_ENTRY', 'QR_SCAN']);
+    }
+
+    function canMarkAttendance(eventId) {
+      return hasFullEventAccess(eventId) || staffHas(eventId, [
+        'QR_SCAN', 'CHECK_IN', 'CHECK_OUT', 'RE_ENTRY',
+        'SESSION_ATTENDANCE', 'MANUAL_ATTENDANCE', 'MASS_ATTENDANCE'
+      ]);
+    }
+
+    function canManageAttendance(eventId) {
+      return hasFullEventAccess(eventId)
+        || staffHas(eventId, ['MANUAL_ATTENDANCE', 'MASS_ATTENDANCE', 'SESSION_ATTENDANCE']);
+    }
+
+    function canManageStaff(eventId) {
+      return hasFullEventAccess(eventId) || staffHas(eventId, ['MANAGE_STAFF']);
+    }
+
+    function isPublicEventStatus(status) {
+      return status in [
+        'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED',
+        'ONGOING', 'COMPLETED', 'CANCELLED'
+      ];
+    }
+
+    // =========================================================
+    // users: a user reads and edits only their own profile.
+    // role and organizationId are ADMIN-only.
+    // =========================================================
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isOwner(userId) && request.resource.data.role != 'ADMIN';
-      allow update: if isOwner(userId) && unchanged(['role']) || isAdmin();
+      allow read: if (signedIn() && uid() == userId) || isAdmin();
+
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.id == userId
+        && request.resource.data.role == 'ATTENDEE'
+        && !('organizationId' in request.resource.data)
+        && request.resource.data.email == request.auth.token.get('email', null);
+
+      allow update: if signedIn() && uid() == userId
+        && onlyChanges(['name', 'phone', 'department', 'college', 'avatar', 'updatedAt']);
+
+      // ADMIN can create, edit (including promote) and delete any profile.
+      allow create, update: if isAdmin()
+        && request.resource.data.id == userId
+        && validRole(request.resource.data.role);
       allow delete: if isAdmin();
     }
+
+    // =========================================================
+    // organizations
+    // =========================================================
     match /organizations/{orgId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow create: if isOrganizerRole()
+        && request.resource.data.ownerId == uid();
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerId == uid() && unchanged(['ownerId']));
+      allow delete: if isAdmin();
     }
 
-    // Attendance blocks and records
-    match /attendanceBlocks/{blockId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
-    }
-    match /attendanceRecords/{recordId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
-    }
-    match /attendanceAuditLogs/{logId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
+    // =========================================================
+    // events: published events are public; drafts only to the
+    // owner, assigned staff and ADMIN.
+    // =========================================================
+    match /events/{eventId} {
+      allow read: if isPublicEventStatus(resource.data.publishedStatus)
+        || isAdmin()
+        || (signedIn() && resource.data.organizerId == uid())
+        || isEventStaff(eventId);
+
+      allow create: if isOrganizerRole()
+        && request.resource.data.organizerId == uid()
+        && request.resource.data.id == eventId;
+
+      allow update: if canManageEvent(eventId)
+        && unchanged(['id', 'organizerId', 'createdAt']);
+
+      allow delete: if isAdmin() || isEventOwner(eventId);
     }
 
-    // Event staff & communications & activities
+    // =========================================================
+    // tickets
+    // =========================================================
+    match /tickets/{ticketId} {
+      allow read: if true;
+      allow create: if canManageEvent(request.resource.data.eventId);
+      allow update: if canManageEvent(resource.data.eventId)
+        && unchanged(['eventId']);
+      allow delete: if canManageEvent(resource.data.eventId);
+    }
+
+    // =========================================================
+    // registrations
+    // - Attendee creates their own, in an initial state only.
+    // - Attendee may read theirs and cancel it.
+    // - Registration staff approve/reject; check-in staff change
+    //   physical status; full-access roles do the rest.
+    // =========================================================
+    match /registrations/{regId} {
+      function regEventId() {
+        return resource.data.eventId;
+      }
+
+      allow read: if (signedIn() && resource.data.get('userId', null) == uid())
+        || canViewRegistrations(resource.data.eventId);
+
+      allow create: if signedIn()
+        && request.resource.data.id == regId
+        && request.resource.data.userId == uid()
+        && eventExists(request.resource.data.eventId)
+        && eventData(request.resource.data.eventId).publishedStatus == 'REGISTRATION_OPEN'
+        && (
+          request.resource.data.status in ['PENDING', 'WAITLISTED']
+          || (request.resource.data.status == 'APPROVED'
+              && eventData(request.resource.data.eventId).approvalRequired == false)
+        )
+        && request.resource.data.physicalStatus == 'NOT_CHECKED_IN'
+        && request.resource.data.get('certificateEligible', false) == false
+        && request.resource.data.get('certificateIssued', false) == false
+        && !('certificateId' in request.resource.data)
+        && !('checkedInAt' in request.resource.data)
+        && !('rejectionReason' in request.resource.data)
+        // The signed QR pass is set only by the issuePassToken Cloud Function.
+        && request.resource.data.get('qrPayload', '') == ''
+        && !('qrIssuedAt' in request.resource.data);
+
+      // Attendee cancels their own registration.
+      allow update: if signedIn() && resource.data.get('userId', null) == uid()
+        && request.resource.data.status == 'CANCELLED'
+        && onlyChanges(['status', 'updatedAt']);
+
+      // Registration staff: approval workflow fields only.
+      allow update: if canReviewRegistrations(regEventId())
+        && onlyChanges(['status', 'rejectionReason', 'waitlistNumber', 'updatedAt']);
+
+      // Check-in staff: physical status fields only.
+      allow update: if canCheckIn(regEventId())
+        && onlyChanges(['physicalStatus', 'checkedInAt', 'checkedOutAt', 'reEnteredAt', 'updatedAt']);
+
+      // Full-access roles: anything except identity links and the server-issued pass.
+      allow update: if hasFullEventAccess(regEventId())
+        && unchanged(['id', 'eventId', 'userId', 'bookingId', 'qrPayload', 'qrIssuedAt']);
+
+      allow delete: if hasFullEventAccess(regEventId());
+    }
+
+    // =========================================================
+    // teams: leader creates and edits their team; members and
+    // event staff can read; organizers have full control.
+    // Expected fields: eventId, leaderId, memberIds (uids), name.
+    // =========================================================
+    match /teams/{teamId} {
+      allow read: if (signedIn() && (
+            resource.data.leaderId == uid()
+            || uid() in resource.data.get('memberIds', [])
+          ))
+        || canViewRegistrations(resource.data.eventId);
+
+      allow create: if signedIn()
+        && request.resource.data.leaderId == uid()
+        && eventExists(request.resource.data.eventId)
+        && eventData(request.resource.data.eventId).publishedStatus == 'REGISTRATION_OPEN';
+
+      allow update: if signedIn() && resource.data.leaderId == uid()
+        && unchanged(['eventId', 'leaderId', 'createdAt'])
+        && eventData(resource.data.eventId).publishedStatus == 'REGISTRATION_OPEN';
+
+      allow update: if hasFullEventAccess(resource.data.eventId)
+        && unchanged(['eventId']);
+
+      allow delete: if hasFullEventAccess(resource.data.eventId);
+    }
+
+    // =========================================================
+    // eventStaff: doc id must be {eventId}_{userId}.
+    // Only owner/ADMIN can grant FULL_ACCESS or the ORGANIZER
+    // staff role; MANAGE_STAFF holders can assign the rest.
+    // =========================================================
     match /eventStaff/{staffId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
+      function grantsOrganizer(data) {
+        return data.role == 'ORGANIZER' || data.permissions.hasAny(['FULL_ACCESS']);
+      }
+
+      function canWriteStaff(data) {
+        return staffId == data.eventId + '_' + data.userId
+          && (
+            isAdmin() || isEventOwner(data.eventId)
+            || (canManageStaff(data.eventId)
+                && !grantsOrganizer(data)
+                && data.userId != uid())
+          );
+      }
+
+      allow read: if (signedIn() && resource.data.userId == uid())
+        || canManageStaff(resource.data.eventId);
+
+      allow create: if canWriteStaff(request.resource.data);
+      allow update: if canWriteStaff(request.resource.data)
+        && canWriteStaff(resource.data)
+        && unchanged(['eventId', 'userId']);
+      allow delete: if canWriteStaff(resource.data);
     }
+
+    // =========================================================
+    // certificates: public verification, organizer-issued.
+    // =========================================================
+    match /certificates/{certId} {
+      allow read: if true;
+      allow create: if canManageEvent(request.resource.data.eventId);
+      allow update: if canManageEvent(resource.data.eventId)
+        && unchanged(['eventId', 'registrationId', 'certificateNumber']);
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================
+    // Attendance
+    // =========================================================
+    match /attendanceBlocks/{blockId} {
+      allow read: if signedIn();
+      allow create: if canManageAttendance(request.resource.data.eventId);
+      allow update: if canManageAttendance(resource.data.eventId)
+        && unchanged(['eventId']);
+      allow delete: if hasFullEventAccess(resource.data.eventId);
+    }
+
+    match /attendanceRecords/{recordId} {
+      allow read: if (signedIn() && resource.data.get('attendeeId', null) == uid())
+        || canMarkAttendance(resource.data.eventId);
+      allow create: if canMarkAttendance(request.resource.data.eventId)
+        && request.resource.data.actorId == uid();
+      allow update: if canManageAttendance(resource.data.eventId)
+        && request.resource.data.actorId == uid()
+        && unchanged(['eventId', 'registrationId', 'attendanceBlockId']);
+      allow delete: if hasFullEventAccess(resource.data.eventId);
+    }
+
+    // Audit logs are append-only.
+    match /attendanceAuditLogs/{logId} {
+      allow read: if hasFullEventAccess(resource.data.eventId);
+      allow create: if (isEventStaff(request.resource.data.eventId)
+          || hasFullEventAccess(request.resource.data.eventId))
+        && request.resource.data.actorId == uid();
+      allow update, delete: if false;
+    }
+
+    // =========================================================
+    // Communications and activity feed
+    // =========================================================
     match /communications/{commId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
+      allow read: if hasFullEventAccess(resource.data.eventId)
+        || staffHas(resource.data.eventId, ['COMMUNICATION']);
+      allow create: if (hasFullEventAccess(request.resource.data.eventId)
+          || staffHas(request.resource.data.eventId, ['COMMUNICATION']))
+        && request.resource.data.sentBy == uid();
+      allow update: if false;
+      allow delete: if isAdmin();
     }
+
     match /eventActivities/{actId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
+      allow read: if hasFullEventAccess(resource.data.eventId)
+        || isEventStaff(resource.data.eventId);
+      allow create: if hasFullEventAccess(request.resource.data.eventId)
+        || isEventStaff(request.resource.data.eventId);
+      allow update: if false;
+      allow delete: if isAdmin();
     }
   }
 }
