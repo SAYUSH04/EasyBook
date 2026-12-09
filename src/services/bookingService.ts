@@ -1,14 +1,18 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
+  query,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { Registration, TicketType, RegistrationStatus, PhysicalStatus } from '../types';
 import { INITIAL_TICKETS, INITIAL_REGISTRATIONS } from './seedData';
 import { generateTicketQRPayload } from '../utils/qr';
+import { clean } from './firestoreUtils';
 
 const TICKETS_STORAGE_KEY = 'easybook_tickets_store';
 const REGISTRATIONS_STORAGE_KEY = 'easybook_registrations_store';
@@ -97,9 +101,46 @@ export async function fetchRegistrationsForEvent(eventId: string): Promise<Regis
   return all.filter((r) => r.eventId === eventId);
 }
 
-export async function getRegistrationById(regId: string): Promise<Registration | null> {
+/**
+ * Looks a registration up by its id or booking id. Pass `eventId` whenever it
+ * is known: the security rules only allow registration queries scoped to one
+ * event, so the booking-id lookup needs it.
+ */
+export async function getRegistrationById(regId: string, eventId?: string): Promise<Registration | null> {
+  try {
+    if (!regId.includes('/')) {
+      const snap = await getDoc(doc(db, 'registrations', regId));
+      if (snap.exists()) return snap.data() as Registration;
+    }
+    if (eventId) {
+      const byBooking = await getDocs(
+        query(collection(db, 'registrations'), where('eventId', '==', eventId), where('bookingId', '==', regId))
+      );
+      if (!byBooking.empty) return byBooking.docs[0].data() as Registration;
+    }
+  } catch (e) {
+    console.warn('Firestore registration lookup notice:', e);
+  }
+
   const all = getStoredRegistrations();
   return all.find((r) => r.id === regId || r.bookingId === regId) || null;
+}
+
+/**
+ * Persists the fields that attendance and certificate flows change on a
+ * registration (physical status, certificate flags). Only the given fields are
+ * sent, so check-in staff stay within what the security rules let them edit.
+ * The local copy is kept in step for the rest of the booking flow.
+ */
+export async function updateRegistrationFields(regId: string, fields: Partial<Registration>): Promise<void> {
+  await updateDoc(doc(db, 'registrations', regId), clean(fields));
+
+  const all = getStoredRegistrations();
+  const idx = all.findIndex((r) => r.id === regId);
+  if (idx !== -1) {
+    all[idx] = { ...all[idx], ...fields };
+    saveRegistrations(all);
+  }
 }
 
 export interface RegisterInput {

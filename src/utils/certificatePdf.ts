@@ -109,7 +109,7 @@ export async function generateCertificatePDF(cert: CertificateRecord): Promise<v
   doc.text(sessionText, width / 2, 118, { align: 'center' });
 
   // 6. Footer: QR code on left, Signatures & Info on right
-  const verifyUrl = cert.qrVerificationUrl || `${window.location.origin}/verify/${cert.id}`;
+  const verifyUrl = cert.qrVerificationUrl || `${window.location.origin}/#verify/${cert.id}`;
   const qrDataUrl = await generateQRDataUrl(verifyUrl);
 
   if (qrDataUrl) {
