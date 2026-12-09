@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -16,52 +16,38 @@ import { verifyCertificate, revokeCertificate } from '../../services/certificate
 import { generateCertificatePDF } from '../../utils/certificatePdf';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatDateTime } from '../../utils/formatters';
+import { describeFirestoreError } from '../../services/firestoreUtils';
+
+/** Reads a certificate id from `#verify/<id>` (or a `/verify/<id>` path). */
+function idFromLocation(): string {
+  const match = (window.location.hash + ' ' + window.location.pathname).match(/verify\/([^\s/?#]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
 
 export const CertificateVerificationView: React.FC = () => {
   const { currentUser } = useAuth();
-  const [lookupId, setLookupId] = useState<string>('EASYBOOK-CERT-2026-000182');
+  const [lookupId, setLookupId] = useState<string>(() => idFromLocation());
   const [result, setResult] = useState<{
     searched: boolean;
     found: boolean;
     cert?: CertificateRecord;
     status: 'VALID' | 'REVOKED' | 'INVALID';
-  }>({
-    searched: true,
-    found: true,
-    status: 'VALID',
-    cert: {
-      id: 'cert_eb_2026_001',
-      certificateNumber: 'EASYBOOK-CERT-2026-000182',
-      eventId: 'evt_sih_hackathon_2026',
-      eventName: 'Smart India Hackathon (SIH) 2026 — Regional Preliminary',
-      registrationId: 'reg_aditya_01',
-      participantName: 'Aditya Verma',
-      participantEmail: 'aditya.verma@student.edu',
-      certificateType: 'COMPLETION',
-      status: 'VALID',
-      issueDate: '2026-10-15T15:00:00Z',
-      issuerName: 'Prof. K. R. Nambiar',
-      issuerDesignation: 'Chief Technology Officer & Convener',
-      organizationName: 'IEDC MESCE Operations Hub',
-      qrVerificationUrl: `${window.location.origin}/verify/cert_eb_2026_001`,
-      sessionsAttendedCount: 3,
-      totalSessionsCount: 4,
-      attendancePercentage: 75,
-      createdAt: '2026-10-15T15:00:00Z',
-    },
-  });
+  }>({ searched: false, found: false, status: 'INVALID' });
+  const [errorMessage, setErrorMessage] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [revokeModalOpen, setRevokeModalOpen] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
 
-  const handleSearch = async (e?: React.FormEvent) => {
+  const handleSearch = async (e?: React.FormEvent, idOverride?: string) => {
     if (e) e.preventDefault();
-    if (!lookupId.trim()) return;
+    const target = (idOverride ?? lookupId).trim();
+    if (!target) return;
 
     setLoading(true);
+    setErrorMessage('');
     try {
-      const res = await verifyCertificate(lookupId.trim());
+      const res = await verifyCertificate(target);
       setResult({
         searched: true,
         found: res.found,
@@ -70,10 +56,18 @@ export const CertificateVerificationView: React.FC = () => {
       });
     } catch (err) {
       console.error(err);
+      setResult({ searched: false, found: false, status: 'INVALID' });
+      setErrorMessage(`Could not reach the certificate registry: ${describeFirestoreError(err)}`);
     } finally {
       setLoading(false);
     }
   };
+
+  // A scanned certificate QR opens #verify/<certificateId>: verify it straight away.
+  useEffect(() => {
+    const fromUrl = idFromLocation();
+    if (fromUrl) handleSearch(undefined, fromUrl);
+  }, []);
 
   const handleDownload = async () => {
     if (result.cert) {
@@ -100,6 +94,7 @@ export const CertificateVerificationView: React.FC = () => {
       setRevokeReason('');
     } catch (e) {
       console.error(e);
+      alert(`Revocation failed: ${describeFirestoreError(e)}`);
     }
   };
 
@@ -125,7 +120,7 @@ export const CertificateVerificationView: React.FC = () => {
               type="text"
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
-              placeholder="Enter Certificate ID (e.g. EASYBOOK-CERT-2026-000182)"
+              placeholder="Enter Certificate ID (e.g. EASYBOOK-CERT-2026-K7MQ2XR9TP)"
               className="w-full pl-9 pr-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white font-mono placeholder:font-sans focus:outline-none focus:border-emerald-500"
             />
           </div>
@@ -140,6 +135,10 @@ export const CertificateVerificationView: React.FC = () => {
       </form>
 
       {/* Verification Result Card */}
+      {errorMessage && (
+        <div className="mb-6 p-4 rounded-xl border border-rose-800 bg-rose-950/40 text-xs text-rose-300">{errorMessage}</div>
+      )}
+
       {result.searched && (
         <div>
           {result.status === 'VALID' && result.cert && (

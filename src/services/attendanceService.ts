@@ -1,88 +1,67 @@
 import {
+  collection,
+  doc,
+  getDoc,
+  runTransaction,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { db } from '../config/firebase';
+import {
   AttendanceBlock,
   AttendanceRecord,
   AttendanceAuditLog,
   Registration,
   PhysicalStatus,
   AttendanceSource,
-  OfflinePendingScan,
 } from '../types';
-import {
-  INITIAL_ATTENDANCE_BLOCKS,
-  INITIAL_ATTENDANCE_RECORDS,
-  INITIAL_AUDIT_LOGS,
-} from './seedData';
 import { parseQRPayload } from '../utils/qr';
-import { getRegistrationById } from './bookingService';
+import { getRegistrationById, updateRegistrationFields } from './bookingService';
+import { clean, commitInChunks, describeFirestoreError, fetchWhere } from './firestoreUtils';
 
-const BLOCKS_STORAGE_KEY = 'easybook_blocks_store';
-const RECORDS_STORAGE_KEY = 'easybook_records_store';
-const AUDIT_STORAGE_KEY = 'easybook_audit_store';
-const OFFLINE_QUEUE_KEY = 'easybook_offline_scans_queue';
+const BLOCKS_COLLECTION = 'attendanceBlocks';
+const RECORDS_COLLECTION = 'attendanceRecords';
+const AUDIT_COLLECTION = 'attendanceAuditLogs';
 
-function getStoredBlocks(): AttendanceBlock[] {
-  try {
-    const raw = localStorage.getItem(BLOCKS_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_ATTENDANCE_BLOCKS;
-}
+type Actor = { id: string; name: string; role: string };
 
-function saveBlocks(blocks: AttendanceBlock[]) {
-  localStorage.setItem(BLOCKS_STORAGE_KEY, JSON.stringify(blocks));
-}
-
-function getStoredRecords(): AttendanceRecord[] {
-  try {
-    const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_ATTENDANCE_RECORDS;
-}
-
-function saveRecords(records: AttendanceRecord[]) {
-  localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(records));
-}
-
-function getStoredAuditLogs(): AttendanceAuditLog[] {
-  try {
-    const raw = localStorage.getItem(AUDIT_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_AUDIT_LOGS;
-}
-
-function saveAuditLogs(logs: AttendanceAuditLog[]) {
-  localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(logs));
-}
-
-export function getOfflineQueue(): OfflinePendingScan[] {
-  try {
-    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    //
-  }
-  return [];
-}
-
-export function saveOfflineQueue(queue: OfflinePendingScan[]) {
-  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+/**
+ * One attendance record per (block, registration): the id is deterministic so
+ * a transaction can check-and-create atomically, which is what makes duplicate
+ * scans from two scanners at once impossible.
+ */
+function recordIdFor(blockId: string, registrationId: string): string {
+  return `${blockId}__${registrationId}`;
 }
 
 // ----------------- BLOCK MANAGEMENT -----------------
 
+function isPermissionDenied(err: unknown): boolean {
+  return (err as { code?: string })?.code === 'permission-denied';
+}
+
+/**
+ * Blocks for an event, sorted by order. `totalPresent` is counted from the
+ * attendance records rather than kept as a stored counter, so check-in staff
+ * (who may write records but not blocks) never leave it stale. Callers who
+ * cannot read the event's records get the block without a live count.
+ */
 export async function fetchBlocksForEvent(eventId: string): Promise<AttendanceBlock[]> {
-  const all = getStoredBlocks();
-  return all
-    .filter((b) => b.eventId === eventId)
-    .sort((a, b) => a.order - b.order);
+  const blocks = await fetchWhere<AttendanceBlock>(BLOCKS_COLLECTION, 'eventId', eventId);
+  try {
+    const records = await fetchRecordsForEvent(eventId);
+    const counts = new Map<string, number>();
+    records
+      .filter((r) => r.status === 'PRESENT')
+      .forEach((r) => counts.set(r.attendanceBlockId, (counts.get(r.attendanceBlockId) || 0) + 1));
+    blocks.forEach((b) => {
+      b.totalPresent = counts.get(b.id) || 0;
+    });
+  } catch (err) {
+    if (!isPermissionDenied(err)) throw err;
+  }
+  return blocks.sort((a, b) => a.order - b.order);
 }
 
 export async function getActiveBlock(eventId: string): Promise<AttendanceBlock | null> {
@@ -95,14 +74,14 @@ export async function createAttendanceBlock(
   title: string,
   startTime: string,
   endTime: string,
-  actor: { id: string; name: string; role: string }
+  actor: Actor
 ): Promise<AttendanceBlock> {
-  const all = getStoredBlocks();
-  const eventBlocks = all.filter((b) => b.eventId === eventId);
-  const newOrder = eventBlocks.length + 1;
+  const eventBlocks = await fetchBlocksForEvent(eventId);
+  const newOrder = eventBlocks.reduce((max, b) => Math.max(max, b.order), 0) + 1;
 
+  const ref = doc(collection(db, BLOCKS_COLLECTION));
   const newBlock: AttendanceBlock = {
-    id: `blk_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    id: ref.id,
     eventId,
     title,
     order: newOrder,
@@ -114,12 +93,11 @@ export async function createAttendanceBlock(
     createdAt: new Date().toISOString(),
   };
 
-  all.push(newBlock);
-  saveBlocks(all);
+  await setDoc(ref, clean(newBlock));
 
-  // Record audit log
   await recordAuditLog({
     eventId,
+    attendanceBlockId: ref.id,
     actionType: 'BLOCK_ACTIVATED',
     blockTitle: title,
     actorId: actor.id,
@@ -133,59 +111,44 @@ export async function createAttendanceBlock(
   return newBlock;
 }
 
-export async function setActiveBlock(
-  eventId: string,
-  blockId: string,
-  actor: { id: string; name: string; role: string }
-): Promise<void> {
-  const all = getStoredBlocks();
-  let activatedTitle = '';
+export async function setActiveBlock(eventId: string, blockId: string, actor: Actor): Promise<void> {
+  const blocks = await fetchBlocksForEvent(eventId);
+  const target = blocks.find((b) => b.id === blockId);
+  if (!target) throw new Error('Attendance block not found for this event.');
 
-  all.forEach((b) => {
-    if (b.eventId === eventId) {
-      if (b.id === blockId) {
-        b.isActive = true;
-        b.isClosed = false;
-        activatedTitle = b.title;
-      } else {
-        b.isActive = false;
-      }
+  const batch = writeBatch(db);
+  blocks.forEach((b) => {
+    if (b.id === blockId) {
+      batch.update(doc(db, BLOCKS_COLLECTION, b.id), { isActive: true, isClosed: false });
+    } else if (b.isActive) {
+      batch.update(doc(db, BLOCKS_COLLECTION, b.id), { isActive: false });
     }
   });
-
-  saveBlocks(all);
+  await batch.commit();
 
   await recordAuditLog({
     eventId,
     attendanceBlockId: blockId,
-    blockTitle: activatedTitle,
+    blockTitle: target.title,
     actionType: 'BLOCK_ACTIVATED',
     actorId: actor.id,
     actorName: actor.name,
     actorRole: actor.role,
     source: 'MANUAL',
     timestamp: new Date().toISOString(),
-    reason: `Switched active attendance block to: ${activatedTitle}`,
+    reason: `Switched active attendance block to: ${target.title}`,
   });
 }
 
-export async function closeBlock(
-  eventId: string,
-  blockId: string,
-  actor: { id: string; name: string; role: string }
-): Promise<void> {
-  const all = getStoredBlocks();
-  let closedTitle = '';
+export async function closeBlock(eventId: string, blockId: string, actor: Actor): Promise<void> {
+  const ref = doc(db, BLOCKS_COLLECTION, blockId);
+  const snap = await getDoc(ref);
+  if (!snap.exists() || (snap.data() as AttendanceBlock).eventId !== eventId) {
+    throw new Error('Attendance block not found for this event.');
+  }
+  const closedTitle = (snap.data() as AttendanceBlock).title;
 
-  all.forEach((b) => {
-    if (b.eventId === eventId && b.id === blockId) {
-      b.isActive = false;
-      b.isClosed = true;
-      closedTitle = b.title;
-    }
-  });
-
-  saveBlocks(all);
+  await updateDoc(ref, { isActive: false, isClosed: true });
 
   await recordAuditLog({
     eventId,
@@ -220,11 +183,27 @@ export interface ScanResult {
 
 /**
  * Handles real-time scanning with duplicate check and session block attachment.
+ * Database failures come back as an unsuccessful ScanResult so the scanner UI
+ * can show them instead of silently doing nothing.
  */
 export async function processQRScan(
   payload: string,
   currentEventId: string,
-  actor: { id: string; name: string; role: string },
+  actor: Actor,
+  forcedAction?: 'CHECK_IN' | 'CHECK_OUT' | 'RE_ENTRY'
+): Promise<ScanResult> {
+  try {
+    return await processQRScanUnsafe(payload, currentEventId, actor, forcedAction);
+  } catch (err) {
+    console.error('Scan failed:', err);
+    return { success: false, message: `Scan not recorded: ${describeFirestoreError(err)}` };
+  }
+}
+
+async function processQRScanUnsafe(
+  payload: string,
+  currentEventId: string,
+  actor: Actor,
   forcedAction?: 'CHECK_IN' | 'CHECK_OUT' | 'RE_ENTRY'
 ): Promise<ScanResult> {
   const parsed = await parseQRPayload(payload);
@@ -248,7 +227,7 @@ export async function processQRScan(
 
   // Find registration
   const regId = parsed.registrationId || parsed.bookingId || '';
-  const registration = await getRegistrationById(regId);
+  const registration = await getRegistrationById(regId, currentEventId);
 
   if (!registration) {
     return {
@@ -302,7 +281,7 @@ export async function processQRScan(
     registration.physicalStatus = 'CHECKED_OUT';
     registration.checkedOutAt = now;
     registration.updatedAt = now;
-    await updateStoredRegistration(registration);
+    await updateRegistrationFields(registration.id, { physicalStatus: 'CHECKED_OUT', checkedOutAt: now, updatedAt: now });
 
     await recordAuditLog({
       eventId: currentEventId,
@@ -330,7 +309,7 @@ export async function processQRScan(
     registration.physicalStatus = 'RE_ENTERED';
     registration.reEnteredAt = now;
     registration.updatedAt = now;
-    await updateStoredRegistration(registration);
+    await updateRegistrationFields(registration.id, { physicalStatus: 'RE_ENTERED', reEnteredAt: now, updatedAt: now });
 
     await recordAuditLog({
       eventId: currentEventId,
@@ -366,7 +345,7 @@ export async function processQRScan(
     registration.physicalStatus = 'CHECKED_IN';
     registration.checkedInAt = now;
     registration.updatedAt = now;
-    await updateStoredRegistration(registration);
+    await updateRegistrationFields(registration.id, { physicalStatus: 'CHECKED_IN', checkedInAt: now, updatedAt: now });
 
     await recordAuditLog({
       eventId: currentEventId,
@@ -384,32 +363,22 @@ export async function processQRScan(
 
   // 2. Active Session Attendance verification & DUPLICATE CHECK
   if (activeBlock) {
-    const existingRecords = getStoredRecords();
-    const alreadyPresent = existingRecords.find(
-      (r) =>
-        r.eventId === currentEventId &&
-        r.attendanceBlockId === activeBlock.id &&
-        r.registrationId === registration.id &&
-        r.status === 'PRESENT'
-    );
+    const outcome = await recordBlockAttendance(currentEventId, activeBlock.id, registration, actor, source);
 
-    if (alreadyPresent) {
+    if (outcome.duplicateOf) {
       return {
         success: false,
         isDuplicate: true,
         message: `DUPLICATE SCAN: ${registration.attendeeName} is already marked PRESENT for "${activeBlock.title}".`,
         duplicateScanDetails: {
-          scannedAt: alreadyPresent.timestamp,
-          scannerName: alreadyPresent.actorName,
+          scannedAt: outcome.duplicateOf.timestamp,
+          scannerName: outcome.duplicateOf.actorName,
           blockTitle: activeBlock.title,
         },
         registration,
         block: activeBlock,
       };
     }
-
-    // Record session block attendance
-    await recordBlockAttendance(currentEventId, activeBlock.id, registration, actor, source);
   }
 
   return {
@@ -424,98 +393,89 @@ export async function processQRScan(
   };
 }
 
+/**
+ * Marks a registration PRESENT for a block inside a transaction. If a PRESENT
+ * record already exists, nothing is written and the existing record is
+ * returned as `duplicateOf`.
+ */
 async function recordBlockAttendance(
   eventId: string,
   blockId: string,
   reg: Registration,
-  actor: { id: string; name: string; role: string },
+  actor: Actor,
   source: AttendanceSource
-) {
-  const records = getStoredRecords();
-  const blocks = getStoredBlocks();
-  const currentBlock = blocks.find((b) => b.id === blockId);
+): Promise<{ record?: AttendanceRecord; duplicateOf?: AttendanceRecord }> {
+  const blockRef = doc(db, BLOCKS_COLLECTION, blockId);
+  const recordRef = doc(db, RECORDS_COLLECTION, recordIdFor(blockId, reg.id));
 
-  const newRec: AttendanceRecord = {
-    id: `att_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    eventId,
-    attendanceBlockId: blockId,
-    registrationId: reg.id,
-    attendeeId: reg.userId,
-    attendeeName: reg.attendeeName,
-    attendeeEmail: reg.attendeeEmail,
-    status: 'PRESENT',
-    source,
-    actorId: actor.id,
-    actorName: actor.name,
-    actorRole: actor.role,
-    timestamp: new Date().toISOString(),
-  };
+  const outcome = await runTransaction(db, async (tx) => {
+    const [blockSnap, recordSnap] = await Promise.all([tx.get(blockRef), tx.get(recordRef)]);
+    if (!blockSnap.exists()) throw new Error('Attendance block no longer exists.');
 
-  records.push(newRec);
-  saveRecords(records);
-
-  // Update block count
-  if (currentBlock) {
-    const blockCount = records.filter(
-      (r) => r.attendanceBlockId === blockId && r.status === 'PRESENT'
-    ).length;
-    currentBlock.totalPresent = blockCount;
-    saveBlocks(blocks);
-  }
-
-  // Audit log
-  await recordAuditLog({
-    eventId,
-    attendeeId: reg.id,
-    attendeeName: reg.attendeeName,
-    attendanceBlockId: blockId,
-    blockTitle: currentBlock?.title,
-    actionType: 'QR_SCAN',
-    actorId: actor.id,
-    actorName: actor.name,
-    actorRole: actor.role,
-    source,
-    timestamp: new Date().toISOString(),
-    reason: `Session attendance marked present for block: ${currentBlock?.title || blockId}`,
-  });
-}
-
-function updateStoredRegistration(reg: Registration) {
-  try {
-    const raw = localStorage.getItem('easybook_registrations_store');
-    if (raw) {
-      const all: Registration[] = JSON.parse(raw);
-      const idx = all.findIndex((r) => r.id === reg.id);
-      if (idx !== -1) {
-        all[idx] = reg;
-        localStorage.setItem('easybook_registrations_store', JSON.stringify(all));
-      }
+    if (recordSnap.exists() && (recordSnap.data() as AttendanceRecord).status === 'PRESENT') {
+      return { duplicateOf: recordSnap.data() as AttendanceRecord, blockTitle: (blockSnap.data() as AttendanceBlock).title };
     }
-  } catch (e) {
-    console.error(e);
+
+    const newRec: AttendanceRecord = {
+      id: recordRef.id,
+      eventId,
+      attendanceBlockId: blockId,
+      registrationId: reg.id,
+      attendeeId: reg.userId,
+      attendeeName: reg.attendeeName,
+      attendeeEmail: reg.attendeeEmail,
+      status: 'PRESENT',
+      source,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      timestamp: new Date().toISOString(),
+    };
+    tx.set(recordRef, clean(newRec));
+    return { record: newRec, blockTitle: (blockSnap.data() as AttendanceBlock).title };
+  });
+
+  if (outcome.record) {
+    await recordAuditLog({
+      eventId,
+      attendeeId: reg.id,
+      attendeeName: reg.attendeeName,
+      attendanceBlockId: blockId,
+      blockTitle: outcome.blockTitle,
+      actionType: 'QR_SCAN',
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      source,
+      timestamp: new Date().toISOString(),
+      reason: `Session attendance marked present for block: ${outcome.blockTitle}`,
+    });
   }
+
+  return { record: outcome.record, duplicateOf: outcome.duplicateOf };
 }
 
 // ----------------- AUDIT TRAIL -----------------
 
 export async function recordAuditLog(log: Omit<AttendanceAuditLog, 'id'>): Promise<void> {
-  const logs = getStoredAuditLogs();
-  const newLog: AttendanceAuditLog = {
-    ...log,
-    id: `audit_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-  };
-  logs.unshift(newLog);
-  saveAuditLogs(logs);
+  const ref = doc(collection(db, AUDIT_COLLECTION));
+  const newLog: AttendanceAuditLog = { ...log, id: ref.id };
+  await setDoc(ref, clean(newLog));
 }
 
+/** Audit logs, newest first. Only full-access roles may read them; others get an empty list. */
 export async function fetchAuditLogsForEvent(eventId: string): Promise<AttendanceAuditLog[]> {
-  const logs = getStoredAuditLogs();
-  return logs.filter((l) => l.eventId === eventId);
+  try {
+    const logs = await fetchWhere<AttendanceAuditLog>(AUDIT_COLLECTION, 'eventId', eventId);
+    return logs.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  } catch (err) {
+    if (isPermissionDenied(err)) return [];
+    throw err;
+  }
 }
 
 export async function fetchRecordsForEvent(eventId: string): Promise<AttendanceRecord[]> {
-  const records = getStoredRecords();
-  return records.filter((r) => r.eventId === eventId);
+  return fetchWhere<AttendanceRecord>(RECORDS_COLLECTION, 'eventId', eventId);
 }
 
 // ----------------- MASS ATTENDANCE -----------------
@@ -525,65 +485,55 @@ export async function executeMassAttendance(
   blockId: string,
   registrationsToMark: Registration[],
   action: 'MARK_PRESENT' | 'UNMARK',
-  actor: { id: string; name: string; role: string },
+  actor: Actor,
   reason: string
 ): Promise<number> {
-  const records = getStoredRecords();
-  const blocks = getStoredBlocks();
-  const currentBlock = blocks.find((b) => b.id === blockId);
-  const now = new Date().toISOString();
+  const blockRef = doc(db, BLOCKS_COLLECTION, blockId);
+  const blockSnap = await getDoc(blockRef);
+  if (!blockSnap.exists()) throw new Error('Attendance block not found.');
+  const currentBlock = blockSnap.data() as AttendanceBlock;
 
+  if (currentBlock.eventId !== eventId) throw new Error('Attendance block does not belong to this event.');
+
+  // Queries must be scoped to the event for the security rules; filter to the block here.
+  const existing = (await fetchRecordsForEvent(eventId)).filter((r) => r.attendanceBlockId === blockId);
+  const now = new Date().toISOString();
   let affectedCount = 0;
 
   if (action === 'MARK_PRESENT') {
-    for (const reg of registrationsToMark) {
-      // Check if already present
-      const exists = records.some(
-        (r) => r.attendanceBlockId === blockId && r.registrationId === reg.id && r.status === 'PRESENT'
-      );
-      if (!exists) {
-        records.push({
-          id: `att_mass_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-          eventId,
-          attendanceBlockId: blockId,
-          registrationId: reg.id,
-          attendeeId: reg.userId,
-          attendeeName: reg.attendeeName,
-          attendeeEmail: reg.attendeeEmail,
-          status: 'PRESENT',
-          source: 'MASS_OPERATION',
-          actorId: actor.id,
-          actorName: actor.name,
-          actorRole: actor.role,
-          timestamp: now,
-        });
-        affectedCount++;
-      }
-    }
+    const presentIds = new Set(existing.filter((r) => r.status === 'PRESENT').map((r) => r.registrationId));
+    const toMark = registrationsToMark.filter((reg) => !presentIds.has(reg.id));
+    await commitInChunks(toMark, (batch, reg) => {
+      const id = recordIdFor(blockId, reg.id);
+      const rec: AttendanceRecord = {
+        id,
+        eventId,
+        attendanceBlockId: blockId,
+        registrationId: reg.id,
+        attendeeId: reg.userId,
+        attendeeName: reg.attendeeName,
+        attendeeEmail: reg.attendeeEmail,
+        status: 'PRESENT',
+        source: 'MASS_OPERATION',
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        timestamp: now,
+      };
+      batch.set(doc(db, RECORDS_COLLECTION, id), clean(rec));
+    });
+    affectedCount = toMark.length;
   } else {
-    // Unmark
     const regIds = new Set(registrationsToMark.map((r) => r.id));
-    for (let i = records.length - 1; i >= 0; i--) {
-      if (records[i].attendanceBlockId === blockId && regIds.has(records[i].registrationId)) {
-        records.splice(i, 1);
-        affectedCount++;
-      }
-    }
-  }
-
-  saveRecords(records);
-
-  if (currentBlock) {
-    currentBlock.totalPresent = records.filter(
-      (r) => r.attendanceBlockId === blockId && r.status === 'PRESENT'
-    ).length;
-    saveBlocks(blocks);
+    const toRemove = existing.filter((r) => regIds.has(r.registrationId));
+    await commitInChunks(toRemove, (batch, rec) => batch.delete(doc(db, RECORDS_COLLECTION, rec.id)));
+    affectedCount = toRemove.length;
   }
 
   await recordAuditLog({
     eventId,
     attendanceBlockId: blockId,
-    blockTitle: currentBlock?.title,
+    blockTitle: currentBlock.title,
     actionType: 'MASS_MARK',
     actorId: actor.id,
     actorName: actor.name,
@@ -591,7 +541,7 @@ export async function executeMassAttendance(
     source: 'MASS_OPERATION',
     timestamp: now,
     reason: `Mass Attendance: ${action} applied to ${affectedCount} attendees. Reason: ${reason}`,
-    details: `Affected ${affectedCount} records in session "${currentBlock?.title || blockId}"`,
+    details: `Affected ${affectedCount} records in session "${currentBlock.title}"`,
   });
 
   return affectedCount;
