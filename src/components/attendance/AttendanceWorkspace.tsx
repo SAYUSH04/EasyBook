@@ -460,7 +460,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   {registrations.slice(0, 4).map((reg) => (
                     <button
                       key={reg.id}
-                      onClick={() => handleExecuteScan(reg.qrPayload)}
+                      onClick={() => handleExecuteScan(reg.qrPayload || reg.bookingId)}
                       className="px-2.5 py-1 text-[11px] bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 rounded transition-colors"
                     >
                       {reg.attendeeName} ({reg.bookingId})

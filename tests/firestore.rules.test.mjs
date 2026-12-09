@@ -192,6 +192,12 @@ describe('registrations', () => {
     await assertSucceeds(setDoc(doc(as('bob'), 'registrations', 'reg_b4'),
       baseReg({ id: 'reg_b4', userId: 'bob', eventId: 'ev_auto', status: 'APPROVED' })));
   });
+  test('cannot attach a QR pass when registering (server-issued only)', async () => {
+    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b8'),
+      baseReg({ id: 'reg_b8', userId: 'bob', qrPayload: 'EB2.forged.sig' })));
+    await assertSucceeds(setDoc(doc(as('bob'), 'registrations', 'reg_b9'),
+      baseReg({ id: 'reg_b9', userId: 'bob', qrPayload: '' })));
+  });
   test('cannot register already checked in or certificate-eligible', async () => {
     await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b5'),
       baseReg({ id: 'reg_b5', userId: 'bob', physicalStatus: 'CHECKED_IN' })));
@@ -237,6 +243,7 @@ describe('registrations', () => {
   test('event organizer can update anything but identity links, and delete', async () => {
     await assertSucceeds(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { certificateEligible: true }));
     await assertFails(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { userId: 'bob' }));
+    await assertFails(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { qrPayload: 'EB2.other.sig' }));
     await assertSucceeds(deleteDoc(doc(as('org'), 'registrations', 'reg_alice')));
   });
 });

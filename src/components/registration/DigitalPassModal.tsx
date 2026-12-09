@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Registration, EventItem } from '../../types';
-import { generateQRDataUrl } from '../../utils/qr';
+import { generateQRDataUrl, isSignedPassToken } from '../../utils/qr';
+import { requestSignedPass, describePassError } from '../../services/passTokenService';
+import { saveRegistrationPass } from '../../services/bookingService';
 import { Badge } from '../common/Badge';
 import { formatDate } from '../../utils/formatters';
 
@@ -33,11 +35,35 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   onOpenCertificate,
 }) => {
   const [qrUrl, setQrUrl] = useState<string>('');
+  const [passError, setPassError] = useState<string>('');
 
   useEffect(() => {
-    if (registration && isOpen) {
-      generateQRDataUrl(registration.qrPayload).then((url) => setQrUrl(url));
-    }
+    if (!registration || !isOpen) return;
+    let cancelled = false;
+    setQrUrl('');
+    setPassError('');
+
+    (async () => {
+      let token = registration.qrPayload;
+      // Only server-signed passes are ever rendered; older or missing passes are re-issued.
+      if (!isSignedPassToken(token)) {
+        try {
+          token = await requestSignedPass(registration.id);
+          saveRegistrationPass(registration.id, token);
+          registration.qrPayload = token;
+        } catch (err) {
+          console.warn('Secure pass issuance failed:', err);
+          if (!cancelled) setPassError(describePassError(err));
+          return;
+        }
+      }
+      const url = await generateQRDataUrl(token);
+      if (!cancelled) setQrUrl(url);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [registration, isOpen]);
 
   if (!registration || !event) return null;
@@ -82,9 +108,14 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
                   alt="Pass QR Code"
                   className="w-48 h-48 object-contain"
                 />
+              ) : passError ? (
+                <div className="w-48 h-48 flex flex-col items-center justify-center gap-1 px-3 text-center text-rose-700 text-xs">
+                  <span className="font-semibold">Secure pass unavailable</span>
+                  <span className="text-slate-600">{passError}</span>
+                </div>
               ) : (
                 <div className="w-48 h-48 flex items-center justify-center text-slate-800 font-mono text-xs">
-                  Generating Pass...
+                  Issuing secure pass...
                 </div>
               )}
             </div>

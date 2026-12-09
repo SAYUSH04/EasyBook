@@ -239,7 +239,10 @@ service cloud.firestore {
         && request.resource.data.get('certificateIssued', false) == false
         && !('certificateId' in request.resource.data)
         && !('checkedInAt' in request.resource.data)
-        && !('rejectionReason' in request.resource.data);
+        && !('rejectionReason' in request.resource.data)
+        // The signed QR pass is set only by the issuePassToken Cloud Function.
+        && request.resource.data.get('qrPayload', '') == ''
+        && !('qrIssuedAt' in request.resource.data);
 
       // Attendee cancels their own registration.
       allow update: if signedIn() && resource.data.get('userId', null) == uid()
@@ -254,9 +257,9 @@ service cloud.firestore {
       allow update: if canCheckIn(regEventId())
         && onlyChanges(['physicalStatus', 'checkedInAt', 'checkedOutAt', 'reEnteredAt', 'updatedAt']);
 
-      // Full-access roles: anything except identity links.
+      // Full-access roles: anything except identity links and the server-issued pass.
       allow update: if hasFullEventAccess(regEventId())
-        && unchanged(['id', 'eventId', 'userId', 'bookingId']);
+        && unchanged(['id', 'eventId', 'userId', 'bookingId', 'qrPayload', 'qrIssuedAt']);
 
       allow delete: if hasFullEventAccess(regEventId());
     }
