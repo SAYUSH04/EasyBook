@@ -9,7 +9,6 @@ import {
   EventStaff,
   CommunicationLog,
 } from '../types';
-import { generateTicketQRPayload } from '../utils/qr';
 
 export const INITIAL_EVENTS: EventItem[] = [
   {
@@ -296,7 +295,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     },
     status: 'APPROVED',
     physicalStatus: 'CHECKED_IN',
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-901', 'reg_aditya_01'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     checkedInAt: '2026-10-15T08:42:10Z',
     certificateEligible: true,
     certificateIssued: true,
@@ -331,7 +330,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     },
     status: 'APPROVED',
     physicalStatus: 'CHECKED_IN',
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-902', 'reg_kavya_02'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     checkedInAt: '2026-10-15T08:55:00Z',
     certificateEligible: true,
     certificateIssued: false,
@@ -365,7 +364,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     },
     status: 'APPROVED',
     physicalStatus: 'CHECKED_OUT', // Step out for lunch/hardware supplies!
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-903', 'reg_arjun_03'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     checkedInAt: '2026-10-15T08:48:30Z',
     checkedOutAt: '2026-10-15T13:20:00Z',
     certificateEligible: false,
@@ -395,7 +394,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     },
     status: 'APPROVED',
     physicalStatus: 'RE_ENTERED', // re-entered with pass!
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-904', 'reg_sneha_04'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     checkedInAt: '2026-10-15T08:35:12Z',
     checkedOutAt: '2026-10-15T12:45:00Z',
     reEnteredAt: '2026-10-15T14:10:20Z',
@@ -422,7 +421,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     },
     status: 'APPROVED',
     physicalStatus: 'CHECKED_IN',
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-905', 'reg_rahul_05'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     checkedInAt: '2026-10-15T09:10:00Z',
     certificateEligible: true,
     createdAt: '2026-09-05T16:00:00Z',
@@ -447,7 +446,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     status: 'WAITLISTED',
     physicalStatus: 'NOT_CHECKED_IN',
     waitlistNumber: 1,
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-906', 'reg_waitlist_06'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     createdAt: '2026-09-12T15:00:00Z',
     updatedAt: '2026-09-12T15:00:00Z',
   },
@@ -469,7 +468,7 @@ export const INITIAL_REGISTRATIONS: Registration[] = [
     customFieldsData: { f_track: 'Smart Healthcare' },
     status: 'PENDING',
     physicalStatus: 'NOT_CHECKED_IN',
-    qrPayload: generateTicketQRPayload('evt_sih_hackathon_2026', 'BK-SIH-907', 'reg_pending_07'),
+    qrPayload: '', // issued by the issuePassToken Cloud Function on first open
     createdAt: '2026-09-14T11:00:00Z',
     updatedAt: '2026-09-14T11:00:00Z',
   },

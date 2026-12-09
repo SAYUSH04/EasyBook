@@ -8,7 +8,7 @@ import {
 import { db } from '../config/firebase';
 import { Registration, TicketType, RegistrationStatus, PhysicalStatus } from '../types';
 import { INITIAL_TICKETS, INITIAL_REGISTRATIONS } from './seedData';
-import { generateTicketQRPayload } from '../utils/qr';
+import { requestSignedPass } from './passTokenService';
 
 const TICKETS_STORAGE_KEY = 'easybook_tickets_store';
 const REGISTRATIONS_STORAGE_KEY = 'easybook_registrations_store';
@@ -142,8 +142,6 @@ export async function submitRegistration(input: RegisterInput): Promise<Registra
     waitlistNumber = waitlistedCount + 1;
   }
 
-  const qrPayload = generateTicketQRPayload(input.eventId, bookingId, regId);
-
   const newReg: Registration = {
     id: regId,
     bookingId,
@@ -165,7 +163,8 @@ export async function submitRegistration(input: RegisterInput): Promise<Registra
     customFieldsData: input.customFieldsData,
     status: initialStatus,
     physicalStatus: 'NOT_CHECKED_IN',
-    qrPayload,
+    // Filled in below by the server-side signer; never generated in the browser.
+    qrPayload: '',
     waitlistNumber,
     certificateEligible: false,
     certificateIssued: false,
@@ -175,8 +174,10 @@ export async function submitRegistration(input: RegisterInput): Promise<Registra
 
   try {
     await setDoc(doc(db, 'registrations', regId), newReg);
+    newReg.qrPayload = await requestSignedPass(regId);
   } catch (e) {
-    console.warn('Firestore set registration warning:', e);
+    // The pass modal retries issuing the signed pass when it is opened.
+    console.warn('Registration save / pass signing notice:', e);
   }
 
   allRegs.unshift(newReg);
@@ -239,4 +240,14 @@ export async function promoteWaitlistedRegistration(eventId: string): Promise<Re
 
   saveRegistrations(allRegs);
   return candidate;
+}
+
+/** Stores a server-issued signed pass on the locally cached registration. */
+export function saveRegistrationPass(regId: string, qrPayload: string): void {
+  const allRegs = getStoredRegistrations();
+  const reg = allRegs.find((r) => r.id === regId);
+  if (!reg) return;
+  reg.qrPayload = qrPayload;
+  reg.updatedAt = new Date().toISOString();
+  saveRegistrations(allRegs);
 }

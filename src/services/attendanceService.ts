@@ -227,9 +227,11 @@ export async function processQRScan(
   actor: { id: string; name: string; role: string },
   forcedAction?: 'CHECK_IN' | 'CHECK_OUT' | 'RE_ENTRY'
 ): Promise<ScanResult> {
-  const parsed = parseQRPayload(payload);
+  const parsed = await parseQRPayload(payload);
 
-  if (!parsed.isValid && !parsed.registrationId && !parsed.bookingId) {
+  // Any pass that fails signature verification is rejected outright, even if
+  // ids could be read out of it.
+  if (!parsed.isValid) {
     return {
       success: false,
       message: parsed.error || 'Invalid QR code signature. Not an authentic EasyBook credential.',
@@ -252,6 +254,14 @@ export async function processQRScan(
     return {
       success: false,
       message: `No active registration found for booking credential "${regId}".`,
+    };
+  }
+
+  // A signed pass must match the registration it names exactly.
+  if (parsed.method === 'SIGNED_QR' && (registration.id !== parsed.registrationId || registration.bookingId !== parsed.bookingId)) {
+    return {
+      success: false,
+      message: 'Pass does not match the registration on record. Admission cannot be granted.',
     };
   }
 
@@ -285,6 +295,7 @@ export async function processQRScan(
 
   const activeBlock = await getActiveBlock(currentEventId);
   const now = new Date().toISOString();
+  const source: AttendanceSource = parsed.method === 'SIGNED_QR' ? 'QR' : 'MANUAL';
 
   // Check forced physical action
   if (forcedAction === 'CHECK_OUT') {
@@ -301,7 +312,7 @@ export async function processQRScan(
       actorId: actor.id,
       actorName: actor.name,
       actorRole: actor.role,
-      source: 'QR',
+      source,
       timestamp: now,
       reason: 'Physical departure registered at exit scanner',
     });
@@ -329,14 +340,14 @@ export async function processQRScan(
       actorId: actor.id,
       actorName: actor.name,
       actorRole: actor.role,
-      source: 'QR',
+      source,
       timestamp: now,
       reason: 'Re-entry verified and granted at portal',
     });
 
     // Also record active block attendance if one exists and not marked yet
     if (activeBlock) {
-      await recordBlockAttendance(currentEventId, activeBlock.id, registration, actor, 'QR');
+      await recordBlockAttendance(currentEventId, activeBlock.id, registration, actor, source);
     }
 
     return {
@@ -365,7 +376,7 @@ export async function processQRScan(
       actorId: actor.id,
       actorName: actor.name,
       actorRole: actor.role,
-      source: 'QR',
+      source,
       timestamp: now,
       reason: 'First-time venue check-in confirmed via QR scan',
     });
@@ -398,7 +409,7 @@ export async function processQRScan(
     }
 
     // Record session block attendance
-    await recordBlockAttendance(currentEventId, activeBlock.id, registration, actor, 'QR');
+    await recordBlockAttendance(currentEventId, activeBlock.id, registration, actor, source);
   }
 
   return {
