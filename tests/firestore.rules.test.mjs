@@ -230,6 +230,11 @@ describe('registrations', () => {
     await assertSucceeds(updateDoc(doc(as('checkStaff'), 'registrations', 'reg_alice'), { physicalStatus: 'CHECKED_IN', checkedInAt: 'now' }));
     await assertFails(updateDoc(doc(as('checkStaff'), 'registrations', 'reg_alice'), { status: 'APPROVED' }));
   });
+  test('event manager marks certificate fields but not status', async () => {
+    await assertSucceeds(updateDoc(doc(as('manager'), 'registrations', 'reg_alice'), { certificateEligible: true, certificateIssued: true, certificateId: 'c1', updatedAt: 'later' }));
+    await assertFails(updateDoc(doc(as('manager'), 'registrations', 'reg_alice'), { status: 'APPROVED' }));
+    await assertFails(updateDoc(doc(as('checkStaff'), 'registrations', 'reg_alice'), { certificateId: 'forged' }));
+  });
   test('organizer of a different event cannot touch it', async () => {
     await assertFails(updateDoc(doc(as('org2'), 'registrations', 'reg_alice'), { status: 'REJECTED' }));
     await assertFails(deleteDoc(doc(as('org2'), 'registrations', 'reg_alice')));
