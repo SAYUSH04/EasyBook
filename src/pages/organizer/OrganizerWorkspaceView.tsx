@@ -58,6 +58,7 @@ import {
   fetchRecordsForEvent,
   fetchAuditLogsForEvent,
 } from '../../services/attendanceService';
+import { describeFirestoreError } from '../../services/firestoreUtils';
 import { AttendanceWorkspace } from '../../components/attendance/AttendanceWorkspace';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
@@ -190,16 +191,27 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
       name: currentUser?.name || 'Sayush Sunesh',
       role: 'ORGANIZER',
     };
-    const cert = await issueCertificate(currentEvent, reg, actor);
-    confetti({ particleCount: 60, spread: 60 });
-    await loadAll();
-    await generateCertificatePDF(cert);
+    try {
+      const cert = await issueCertificate(currentEvent, reg, actor);
+      confetti({ particleCount: 60, spread: 60 });
+      await loadAll();
+      await generateCertificatePDF(cert);
+    } catch (err) {
+      console.error(err);
+      alert(`Certificate not issued: ${describeFirestoreError(err)}`);
+    }
   };
 
   const handleAddStaffSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentEvent || !newStaffEmail) return;
-    await assignStaffMember(currentEvent.id, newStaffEmail, newStaffName || newStaffEmail.split('@')[0], newStaffRole);
+    try {
+      await assignStaffMember(currentEvent.id, newStaffEmail, newStaffName || newStaffEmail.split('@')[0], newStaffRole);
+    } catch (err) {
+      console.error(err);
+      alert(`Staff not assigned: ${describeFirestoreError(err)}`);
+      return;
+    }
     setShowAddStaffModal(false);
     setNewStaffEmail('');
     setNewStaffName('');
@@ -207,22 +219,34 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   };
 
   const handleRemoveStaff = async (staffId: string) => {
-    await removeStaffMember(staffId);
+    try {
+      await removeStaffMember(staffId);
+    } catch (err) {
+      console.error(err);
+      alert(`Staff not removed: ${describeFirestoreError(err)}`);
+      return;
+    }
     await loadAll();
   };
 
   const handleSendCommSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentEvent || !commSubject) return;
-    await sendCommunication(
-      currentEvent.id,
-      commType,
-      commSubject,
-      commContent,
-      'All Registered Attendees',
-      registrations.length,
-      currentUser?.name || 'Sayush Sunesh'
-    );
+    try {
+      await sendCommunication(
+        currentEvent.id,
+        commType,
+        commSubject,
+        commContent,
+        'All Registered Attendees',
+        registrations.length,
+        { id: currentUser?.id || '', name: currentUser?.name || 'Organizer' }
+      );
+    } catch (err) {
+      console.error(err);
+      alert(`Announcement not logged: ${describeFirestoreError(err)}`);
+      return;
+    }
     setShowSendCommModal(false);
     setCommSubject('');
     setCommContent('');
@@ -670,7 +694,8 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
             <div>
               <h3 className="text-xs font-semibold text-white">Communications & Notification Dispatch</h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Send official announcements, session calls, or certificate alerts to attendees.
+                Log official announcements, session calls, or certificate alerts. Email delivery is not configured yet, so
+                messages are recorded here but not sent to inboxes.
               </p>
             </div>
             <button
@@ -695,8 +720,12 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                 <h4 className="font-semibold text-white text-sm">{c.subject}</h4>
                 <p className="text-slate-300 text-xs">{c.content}</p>
                 <div className="pt-2 border-t border-slate-900 flex items-center justify-between text-[10px] text-slate-500">
-                  <span>Sent by: {c.sentBy}</span>
-                  <span>Delivered to {c.recipientCount} attendees</span>
+                  <span>Sent by: {c.sentByName || c.sentBy}</span>
+                  <span>
+                    {c.status === 'LOGGED'
+                      ? `Logged for ${c.recipientCount} attendees (email delivery not configured)`
+                      : `${c.status === 'DELIVERED' ? 'Delivered' : 'Sent'} to ${c.recipientCount} attendees`}
+                  </span>
                 </div>
               </div>
             ))}
@@ -984,7 +1013,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
               type="submit"
               className="px-4 py-1.5 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded"
             >
-              Send & Log
+              Log Announcement
             </button>
           </div>
         </form>

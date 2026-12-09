@@ -1,3 +1,5 @@
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { db } from '../config/firebase';
 import {
   CertificateRecord,
   EventItem,
@@ -5,23 +7,36 @@ import {
   AttendanceBlock,
   AttendanceRecord,
 } from '../types';
-import { INITIAL_CERTIFICATES } from './seedData';
 import { fetchBlocksForEvent, fetchRecordsForEvent, recordAuditLog } from './attendanceService';
+import { updateRegistrationFields } from './bookingService';
+import { clean, fetchWhere } from './firestoreUtils';
 
-const CERT_STORAGE_KEY = 'easybook_certificates_store';
+const CERT_COLLECTION = 'certificates';
+// Unambiguous characters only (no 0/O, 1/I/L) so numbers can be read aloud or typed.
+const CERT_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-function getStoredCerts(): CertificateRecord[] {
-  try {
-    const raw = localStorage.getItem(CERT_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_CERTIFICATES;
+function generateCertificateNumber(): string {
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  const suffix = Array.from(bytes, (b) => CERT_ALPHABET[b % CERT_ALPHABET.length]).join('');
+  return `EASYBOOK-CERT-${new Date().getFullYear()}-${suffix}`;
 }
 
-function saveCerts(certs: CertificateRecord[]) {
-  localStorage.setItem(CERT_STORAGE_KEY, JSON.stringify(certs));
+/** Finds a certificate by document id or certificate number. */
+async function findCertificate(identifier: string): Promise<CertificateRecord | null> {
+  const trimmed = identifier.trim();
+  if (!trimmed) return null;
+
+  // Accept a pasted verification URL: take its last path segment.
+  const lastSegment = trimmed.split(/[/?#]/).filter(Boolean).pop() || trimmed;
+
+  const byId = await getDoc(doc(db, CERT_COLLECTION, lastSegment));
+  if (byId.exists()) return byId.data() as CertificateRecord;
+
+  const byNumber = await getDocs(
+    query(collection(db, CERT_COLLECTION), where('certificateNumber', '==', lastSegment.toUpperCase()))
+  );
+  return byNumber.empty ? null : (byNumber.docs[0].data() as CertificateRecord);
 }
 
 export interface EligibilityResult {
@@ -120,24 +135,20 @@ export async function issueCertificate(
   registration: Registration,
   actor: { id: string; name: string; role: string }
 ): Promise<CertificateRecord> {
-  const allCerts = getStoredCerts();
-
-  // Check if already issued
-  const existing = allCerts.find(
-    (c) => c.eventId === event.id && c.registrationId === registration.id && c.status === 'VALID'
-  );
+  // Return the existing certificate if one is already valid for this registration.
+  const forEvent = await fetchWhere<CertificateRecord>(CERT_COLLECTION, 'eventId', event.id);
+  const existing = forEvent.find((c) => c.registrationId === registration.id && c.status === 'VALID');
   if (existing) {
     return existing;
   }
 
   const eligibility = await calculateEligibility(event, registration);
   const now = new Date().toISOString();
-  const certId = `cert_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-  const certSeqNumber = (allCerts.length + 1).toString().padStart(6, '0');
-  const certNumber = `EASYBOOK-CERT-2026-${certSeqNumber}`;
+  const ref = doc(collection(db, CERT_COLLECTION));
+  const certNumber = generateCertificateNumber();
 
   const newCert: CertificateRecord = {
-    id: certId,
+    id: ref.id,
     certificateNumber: certNumber,
     eventId: event.id,
     eventName: event.name,
@@ -150,37 +161,22 @@ export async function issueCertificate(
     issuerName: event.certificateSettings?.issuerName || 'Event Convener',
     issuerDesignation: event.certificateSettings?.issuerDesignation || 'Operations Lead, EasyBook',
     organizationName: event.organizationName || 'EasyBook Verified Hub',
-    qrVerificationUrl: `${window.location.origin}/verify/${certId}`,
+    qrVerificationUrl: `${window.location.origin}/#verify/${ref.id}`,
     sessionsAttendedCount: eligibility.attendedCount,
     totalSessionsCount: eligibility.totalSessions,
     attendancePercentage: eligibility.percentage,
     createdAt: now,
   };
 
-  allCerts.unshift(newCert);
-  saveCerts(allCerts);
+  await setDoc(ref, clean(newCert));
 
-  // Update registration record
-  registration.certificateEligible = true;
-  registration.certificateIssued = true;
-  registration.certificateId = certId;
-  registration.updatedAt = now;
+  await updateRegistrationFields(registration.id, {
+    certificateEligible: true,
+    certificateIssued: true,
+    certificateId: ref.id,
+    updatedAt: now,
+  });
 
-  try {
-    const raw = localStorage.getItem('easybook_registrations_store');
-    if (raw) {
-      const allRegs: Registration[] = JSON.parse(raw);
-      const idx = allRegs.findIndex((r) => r.id === registration.id);
-      if (idx !== -1) {
-        allRegs[idx] = registration;
-        localStorage.setItem('easybook_registrations_store', JSON.stringify(allRegs));
-      }
-    }
-  } catch (e) {
-    console.error(e);
-  }
-
-  // Audit log
   await recordAuditLog({
     eventId: event.id,
     attendeeId: registration.id,
@@ -202,17 +198,24 @@ export async function revokeCertificate(
   reason: string,
   actor: { id: string; name: string; role: string }
 ): Promise<CertificateRecord> {
-  const allCerts = getStoredCerts();
-  const cert = allCerts.find((c) => c.id === certId || c.certificateNumber === certId);
+  const cert = await findCertificate(certId);
   if (!cert) throw new Error('Certificate not found');
 
   const now = new Date().toISOString();
-  cert.status = 'REVOKED';
-  cert.revocationReason = reason;
-  cert.revokedAt = now;
-  cert.revokedBy = actor.name;
+  const revoked: CertificateRecord = {
+    ...cert,
+    status: 'REVOKED',
+    revocationReason: reason,
+    revokedAt: now,
+    revokedBy: actor.name,
+  };
 
-  saveCerts(allCerts);
+  await updateDoc(doc(db, CERT_COLLECTION, cert.id), {
+    status: revoked.status,
+    revocationReason: reason,
+    revokedAt: now,
+    revokedBy: actor.name,
+  });
 
   await recordAuditLog({
     eventId: cert.eventId,
@@ -227,7 +230,7 @@ export async function revokeCertificate(
     reason: `Certificate ${cert.certificateNumber} revoked. Cause: ${reason}`,
   });
 
-  return cert;
+  return revoked;
 }
 
 export async function verifyCertificate(identifier: string): Promise<{
@@ -235,27 +238,14 @@ export async function verifyCertificate(identifier: string): Promise<{
   certificate?: CertificateRecord;
   status: 'VALID' | 'REVOKED' | 'INVALID';
 }> {
-  const allCerts = getStoredCerts();
-  const cleanId = identifier.trim();
-  const cert = allCerts.find(
-    (c) =>
-      c.id === cleanId ||
-      c.certificateNumber.toLowerCase() === cleanId.toLowerCase() ||
-      c.qrVerificationUrl.endsWith(cleanId)
-  );
-
+  const cert = await findCertificate(identifier);
   if (!cert) {
     return { found: false, status: 'INVALID' };
   }
-
-  return {
-    found: true,
-    certificate: cert,
-    status: cert.status,
-  };
+  return { found: true, certificate: cert, status: cert.status };
 }
 
 export async function fetchCertificatesForEvent(eventId: string): Promise<CertificateRecord[]> {
-  const allCerts = getStoredCerts();
-  return allCerts.filter((c) => c.eventId === eventId);
+  const certs = await fetchWhere<CertificateRecord>(CERT_COLLECTION, 'eventId', eventId);
+  return certs.sort((a, b) => b.issueDate.localeCompare(a.issueDate));
 }
