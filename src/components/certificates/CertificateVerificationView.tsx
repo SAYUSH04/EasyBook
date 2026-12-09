@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -17,9 +17,14 @@ import { generateCertificatePDF } from '../../utils/certificatePdf';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatDateTime } from '../../utils/formatters';
 
-export const CertificateVerificationView: React.FC = () => {
+interface CertificateVerificationViewProps {
+  /** Certificate id or number from the URL (/verify/:certificateId); looked up on load. */
+  initialId?: string;
+}
+
+export const CertificateVerificationView: React.FC<CertificateVerificationViewProps> = ({ initialId }) => {
   const { currentUser } = useAuth();
-  const [lookupId, setLookupId] = useState<string>('EASYBOOK-CERT-2026-000182');
+  const [lookupId, setLookupId] = useState<string>(initialId || 'EASYBOOK-CERT-2026-000182');
   const [result, setResult] = useState<{
     searched: boolean;
     found: boolean;
@@ -74,6 +79,12 @@ export const CertificateVerificationView: React.FC = () => {
       setLoading(false);
     }
   };
+
+  // Opened from a QR / share link: verify that certificate straight away.
+  useEffect(() => {
+    if (initialId) handleSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialId]);
 
   const handleDownload = async () => {
     if (result.cert) {

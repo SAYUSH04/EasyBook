@@ -55,16 +55,16 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
           allCerts.push(...evtCerts);
         }
 
-        // Filter for current user if applicable or show top attendee registrations
+        // Only the signed-in user's own registrations and certificates.
         const userRegs = allRegs.filter(
           (r) =>
-            r.userId === currentUser?.id ||
-            r.attendeeEmail.toLowerCase() === (currentUser?.email || '').toLowerCase() ||
-            currentUser?.role === 'ATTENDEE'
+            (!!currentUser?.id && r.userId === currentUser.id) ||
+            (!!currentUser?.email && r.attendeeEmail.toLowerCase() === currentUser.email.toLowerCase())
         );
 
-        setRegistrations(userRegs.length > 0 ? userRegs : allRegs.slice(0, 3));
-        setCerts(allCerts);
+        const userRegIds = new Set(userRegs.map((r) => r.id));
+        setRegistrations(userRegs);
+        setCerts(allCerts.filter((c) => userRegIds.has(c.registrationId)));
       } catch (e) {
         console.error(e);
       } finally {

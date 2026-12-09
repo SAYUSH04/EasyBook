@@ -146,7 +146,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const handleDuplicate = async () => {
     if (!currentEvent) return;
     try {
-      const cloned = await duplicateEvent(currentEvent.id, currentUser?.id || 'user_sayush_org');
+      const cloned = await duplicateEvent(currentEvent.id, currentUser?.id || '');
       await loadAll(cloned.id);
     } catch (e) {
       console.error(e);
@@ -186,8 +186,8 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const handleIssueCertForReg = async (reg: Registration) => {
     if (!currentEvent) return;
     const actor = {
-      id: currentUser?.id || 'user_sayush_org',
-      name: currentUser?.name || 'Sayush Sunesh',
+      id: currentUser?.id || '',
+      name: currentUser?.name || '',
       role: 'ORGANIZER',
     };
     const cert = await issueCertificate(currentEvent, reg, actor);
@@ -221,7 +221,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
       commContent,
       'All Registered Attendees',
       registrations.length,
-      currentUser?.name || 'Sayush Sunesh'
+      currentUser?.name || ''
     );
     setShowSendCommModal(false);
     setCommSubject('');

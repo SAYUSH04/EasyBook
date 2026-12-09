@@ -18,6 +18,8 @@ import { DigitalPassModal } from '../../components/registration/DigitalPassModal
 import { Modal } from '../../components/common/Modal';
 import { Badge } from '../../components/common/Badge';
 import { formatDate } from '../../utils/formatters';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 interface EventDiscoveryViewProps {
   onOpenWorkspace: () => void;
@@ -36,7 +38,18 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
 
   // Selected event for registration
-  const [registeringEvent, setRegisteringEvent] = useState<EventItem | null>(null);
+  const [registeringEvent, setRegisteringEventState] = useState<EventItem | null>(null);
+  const { currentUser } = useAuth();
+  const navigate = useNavigate();
+
+  // Booking needs an account: send signed-out visitors to sign in first.
+  const setRegisteringEvent = (evt: EventItem | null) => {
+    if (evt && !currentUser) {
+      navigate('/login', { state: { from: '/events' } });
+      return;
+    }
+    setRegisteringEventState(evt);
+  };
   // Selected event for detail view
   const [viewingEvent, setViewingEvent] = useState<EventItem | null>(null);
 
