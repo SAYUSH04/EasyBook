@@ -78,7 +78,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   const [certEnabled, setCertEnabled] = useState(true);
   const [certTitle, setCertTitle] = useState('Certificate of Participation & Technical Achievement');
   const [certType, setCertType] = useState<'PARTICIPATION' | 'COMPLETION' | 'WINNER'>('COMPLETION');
-  const [certIssuer, setCertIssuer] = useState(currentUser?.name || 'Sayush Sunesh');
+  const [certIssuer, setCertIssuer] = useState(currentUser?.name || '');
   const [certDesignation, setCertDesignation] = useState('Lead Convener & Operations Head');
   const [certCriteriaRule, setCertCriteriaRule] = useState<'MIN_SESSIONS' | 'PERCENTAGE'>('MIN_SESSIONS');
   const [minSessions, setMinSessions] = useState(2);
@@ -128,7 +128,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         .replace(/(^-|-$)+/g, '');
 
       const newEvt = await createEvent({
-        organizerId: currentUser?.id || 'user_sayush_org',
+        organizerId: currentUser?.id || '',
         organizationId: currentOrg?.id,
         organizationName: currentOrg?.name || 'EasyBook Verified Hub',
         name,
@@ -196,8 +196,8 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
           b.startTime,
           b.endTime,
           {
-            id: currentUser?.id || 'user_sayush_org',
-            name: currentUser?.name || 'Sayush Sunesh',
+            id: currentUser?.id || '',
+            name: currentUser?.name || '',
             role: 'ORGANIZER',
           }
         );

@@ -1,182 +1,179 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  updateProfile as updateFirebaseProfile,
   User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
-import { UserProfile, UserRole, Organization } from '../types';
+import { UserProfile, Organization } from '../types';
+
+/**
+ * Role model
+ * ----------
+ * The user's role lives on the Firestore document `users/{uid}` (field `role`).
+ * Self-registration always creates an ATTENDEE with no organization. Promotion to
+ * ORGANIZER / VOLUNTEER / ADMIN and organization membership are admin-only and must be
+ * enforced by Firestore security rules. Role checks in the UI are for navigation only.
+ */
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+  college?: string;
+  department?: string;
+}
+
+export type EditableProfileFields = Pick<UserProfile, 'name' | 'phone' | 'college' | 'department'>;
 
 interface AuthContextType {
+  /** Firestore profile of the signed-in user, or null when signed out. */
   currentUser: UserProfile | null;
   firebaseUser: FirebaseUser | null;
   currentOrg: Organization | null;
+  /** True until the first auth state (and profile) has been resolved. */
   loading: boolean;
-  login: (email: string, pass: string) => Promise<void>;
-  register: (email: string, pass: string, name: string, role?: UserRole) => Promise<void>;
+  /** Set when the user is signed in but their profile could not be loaded. */
+  profileError: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
-  switchRole: (role: UserRole) => void;
-  setUserProfile: (profile: UserProfile) => void;
-  allDemoProfiles: UserProfile[];
+  resetPassword: (email: string) => Promise<void>;
+  updateProfile: (fields: Partial<EditableProfileFields>) => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
-
-const DEFAULT_DEMO_PROFILES: UserProfile[] = [
-  {
-    id: 'user_sayush_org',
-    email: 'sayush@easybook.platform',
-    name: 'Sayush Sunesh',
-    role: 'ORGANIZER',
-    organizationId: 'org_iedc_mesce',
-    department: 'Operations & Technology',
-    college: 'MES College of Engineering',
-    phone: '+91 98765 43210',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'user_aditya_att',
-    email: 'aditya.verma@student.edu',
-    name: 'Aditya Verma',
-    role: 'ATTENDEE',
-    organizationId: 'org_iedc_mesce',
-    department: 'Computer Science & Eng',
-    college: 'National Institute of Tech',
-    phone: '+91 94471 23456',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'user_ananya_staff',
-    email: 'ananya.staff@easybook.platform',
-    name: 'Ananya Nair',
-    role: 'VOLUNTEER',
-    organizationId: 'org_iedc_mesce',
-    department: 'Event Operations Team',
-    college: 'MES College of Engineering',
-    phone: '+91 99955 88776',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'user_admin_sys',
-    email: 'admin@easybook.platform',
-    name: 'System Administrator',
-    role: 'ADMIN',
-    organizationId: 'org_iedc_mesce',
-    department: 'Platform Governance',
-    college: 'EasyBook Core',
-    phone: '+91 80000 11122',
-    createdAt: new Date().toISOString(),
-  },
-];
-
-const DEFAULT_ORG: Organization = {
-  id: 'org_iedc_mesce',
-  name: 'IEDC MESCE Operations Hub',
-  slug: 'iedc-mesce',
-  description: 'Innovation & Entrepreneurship Development Cell — Event Operations Directorate',
-  ownerId: 'user_sayush_org',
-  members: ['user_sayush_org', 'user_ananya_staff', 'user_aditya_att'],
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('easybook_active_profile');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return DEFAULT_DEMO_PROFILES[0];
-      }
-    }
-    return DEFAULT_DEMO_PROFILES[0];
+/** Remove keys whose value is undefined; Firestore rejects undefined fields. */
+function clean<T extends Record<string, unknown>>(obj: T): T {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
+}
+
+async function loadOrganization(orgId?: string): Promise<Organization | null> {
+  if (!orgId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'organizations', orgId));
+    return snap.exists() ? ({ id: snap.id, ...snap.data() } as Organization) : null;
+  } catch (e) {
+    console.warn('Could not load organization', e);
+    return null;
+  }
+}
+
+/** Builds the profile document written at self-registration. Always an attendee. */
+function buildNewProfile(user: FirebaseUser, extra: Partial<RegisterInput> = {}): UserProfile {
+  return clean({
+    id: user.uid,
+    email: user.email || extra.email || '',
+    name: extra.name?.trim() || user.displayName || user.email?.split('@')[0] || 'Member',
+    role: 'ATTENDEE' as const,
+    phone: extra.phone?.trim() || undefined,
+    college: extra.college?.trim() || undefined,
+    department: extra.department?.trim() || undefined,
+    createdAt: new Date().toISOString(),
   });
+}
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [currentOrg, setCurrentOrg] = useState<Organization | null>(DEFAULT_ORG);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [currentOrg, setCurrentOrg] = useState<Organization | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (user) {
-        try {
-          const userDoc = await getDoc(doc(db, 'users', user.uid));
-          if (userDoc.exists()) {
-            const data = userDoc.data() as UserProfile;
-            setCurrentUser(data);
-            localStorage.setItem('easybook_active_profile', JSON.stringify(data));
-          } else {
-            // Setup default user record
-            const newProfile: UserProfile = {
-              id: user.uid,
-              email: user.email || 'user@easybook.platform',
-              name: user.displayName || user.email?.split('@')[0] || 'Member',
-              role: 'ORGANIZER',
-              organizationId: 'org_iedc_mesce',
-              createdAt: new Date().toISOString(),
-            };
-            await setDoc(doc(db, 'users', user.uid), newProfile);
-            setCurrentUser(newProfile);
-            localStorage.setItem('easybook_active_profile', JSON.stringify(newProfile));
-          }
-        } catch (e) {
-          console.warn('Firestore auth sync notice:', e);
-        }
+  const syncProfile = useCallback(async (user: FirebaseUser | null) => {
+    if (!user) {
+      setCurrentUser(null);
+      setCurrentOrg(null);
+      setProfileError(null);
+      return;
+    }
+    try {
+      const ref = doc(db, 'users', user.uid);
+      const snap = await getDoc(ref);
+      let profile: UserProfile;
+      if (snap.exists()) {
+        profile = { ...(snap.data() as UserProfile), id: user.uid };
+      } else {
+        // Account exists in Auth but has no profile (e.g. profile write failed during
+        // sign-up). Recreate it as an attendee.
+        profile = buildNewProfile(user);
+        await setDoc(ref, profile);
       }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+      setCurrentUser(profile);
+      setCurrentOrg(await loadOrganization(profile.organizationId));
+      setProfileError(null);
+    } catch (e) {
+      console.error('Failed to load user profile', e);
+      setCurrentUser(null);
+      setCurrentOrg(null);
+      setProfileError('We could not load your profile. Check your connection and try again.');
+    }
   }, []);
 
-  const login = async (email: string, pass: string) => {
-    const cred = await signInWithEmailAndPassword(auth, email, pass);
-    const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
-    if (userDoc.exists()) {
-      const data = userDoc.data() as UserProfile;
-      setCurrentUser(data);
-      localStorage.setItem('easybook_active_profile', JSON.stringify(data));
-    }
+  useEffect(() => {
+    // Clear the old demo profile left over from the prototype.
+    localStorage.removeItem('easybook_active_profile');
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      await syncProfile(user);
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, [syncProfile]);
+
+  const login = async (email: string, password: string) => {
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+    // onAuthStateChanged loads the profile.
   };
 
-  const register = async (email: string, pass: string, name: string, role: UserRole = 'ORGANIZER') => {
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    const newProfile: UserProfile = {
-      id: cred.user.uid,
-      email,
-      name,
-      role,
-      organizationId: 'org_iedc_mesce',
-      createdAt: new Date().toISOString(),
-    };
-    await setDoc(doc(db, 'users', cred.user.uid), newProfile);
-    setCurrentUser(newProfile);
-    localStorage.setItem('easybook_active_profile', JSON.stringify(newProfile));
+  const register = async (input: RegisterInput) => {
+    const cred = await createUserWithEmailAndPassword(auth, input.email.trim(), input.password);
+    try {
+      await updateFirebaseProfile(cred.user, { displayName: input.name.trim() });
+    } catch {
+      // Display name is cosmetic; the Firestore profile is the source of truth.
+    }
+    const profile = buildNewProfile(cred.user, input);
+    await setDoc(doc(db, 'users', cred.user.uid), profile);
+    setCurrentUser(profile);
+    setCurrentOrg(null);
+    setProfileError(null);
   };
 
   const logout = async () => {
-    try {
-      await firebaseSignOut(auth);
-    } catch {
-      // ignore
-    }
-    // switch to attendee demo profile
-    setCurrentUser(DEFAULT_DEMO_PROFILES[1]);
-    localStorage.setItem('easybook_active_profile', JSON.stringify(DEFAULT_DEMO_PROFILES[1]));
+    await firebaseSignOut(auth);
+    setCurrentUser(null);
+    setCurrentOrg(null);
   };
 
-  const switchRole = (role: UserRole) => {
-    const found = DEFAULT_DEMO_PROFILES.find((p) => p.role === role) || DEFAULT_DEMO_PROFILES[0];
-    setCurrentUser(found);
-    localStorage.setItem('easybook_active_profile', JSON.stringify(found));
+  const resetPassword = async (email: string) => {
+    await sendPasswordResetEmail(auth, email.trim());
   };
 
-  const setUserProfile = (profile: UserProfile) => {
-    setCurrentUser(profile);
-    localStorage.setItem('easybook_active_profile', JSON.stringify(profile));
+  const updateProfile = async (fields: Partial<EditableProfileFields>) => {
+    if (!firebaseUser || !currentUser) throw new Error('You must be signed in.');
+    // Only whitelisted fields; role and organizationId are never written from here.
+    const allowed: Partial<EditableProfileFields> = clean({
+      name: fields.name?.trim(),
+      phone: fields.phone?.trim(),
+      college: fields.college?.trim(),
+      department: fields.department?.trim(),
+    });
+    await updateDoc(doc(db, 'users', firebaseUser.uid), allowed);
+    setCurrentUser({ ...currentUser, ...allowed });
+  };
+
+  const refreshProfile = async () => {
+    await syncProfile(auth.currentUser);
   };
 
   return (
@@ -186,12 +183,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         firebaseUser,
         currentOrg,
         loading,
+        profileError,
         login,
         register,
         logout,
-        switchRole,
-        setUserProfile,
-        allDemoProfiles: DEFAULT_DEMO_PROFILES,
+        resetPassword,
+        updateProfile,
+        refreshProfile,
       }}
     >
       {children}
@@ -206,3 +204,32 @@ export const useAuth = () => {
   }
   return context;
 };
+
+/** Turns Firebase Auth error codes into messages a person can act on. */
+export function authErrorMessage(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  switch (code) {
+    case 'auth/invalid-email':
+      return 'That email address is not valid.';
+    case 'auth/missing-password':
+      return 'Enter your password.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Email or password is incorrect.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Contact the platform admin.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try signing in instead.';
+    case 'auth/weak-password':
+      return 'Password is too weak. Use at least 8 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Wait a few minutes and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your connection and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is not enabled for this Firebase project.';
+    default:
+      return (err as Error)?.message || 'Something went wrong. Please try again.';
+  }
+}

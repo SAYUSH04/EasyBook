@@ -35,17 +35,16 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Form Fields
-  const [name, setName] = useState(currentUser?.name || 'Aditya Verma');
-  const [email, setEmail] = useState(currentUser?.email || 'aditya.verma@student.edu');
-  const [phone, setPhone] = useState(currentUser?.phone || '+91 94471 23456');
-  const [department, setDepartment] = useState(currentUser?.department || 'Computer Science');
-  const [college, setCollege] = useState(currentUser?.college || 'National Institute of Tech');
+  const [name, setName] = useState(currentUser?.name || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [department, setDepartment] = useState(currentUser?.department || '');
+  const [college, setCollege] = useState(currentUser?.college || '');
 
   // Team fields
-  const [teamName, setTeamName] = useState('Nexus Innovations');
+  const [teamName, setTeamName] = useState('');
   const [teamMembers, setTeamMembers] = useState<Array<{ name: string; email: string; phone?: string }>>([
-    { name: currentUser?.name || 'Aditya Verma', email: currentUser?.email || 'aditya.verma@student.edu', phone: '+91 94471 23456' },
-    { name: 'Pooja Sharma', email: 'pooja.s@nit.edu', phone: '+91 98822 33441' },
+    { name: currentUser?.name || '', email: currentUser?.email || '', phone: currentUser?.phone || '' },
   ]);
 
   // Custom fields answers

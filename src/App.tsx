@@ -3,92 +3,125 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { EventDiscoveryView } from './pages/public/EventDiscoveryView';
 import { MyPassesView } from './pages/attendee/MyPassesView';
+import { ProfileView } from './pages/attendee/ProfileView';
 import { OrganizerWorkspaceView } from './pages/organizer/OrganizerWorkspaceView';
 import { CertificateVerificationView } from './components/certificates/CertificateVerificationView';
 import { EventWizardModal } from './components/events/EventWizardModal';
-import { EventItem } from './types';
+import { LoginView } from './pages/auth/LoginView';
+import { RegisterView } from './pages/auth/RegisterView';
+import { ForgotPasswordView } from './pages/auth/ForgotPasswordView';
+import { AccessDeniedView } from './pages/auth/AccessDeniedView';
+import { GuestOnlyRoute, ProtectedRoute } from './routes/ProtectedRoute';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    if (window.location.hash.includes('verify')) return 'verify';
-    if (window.location.hash.includes('passes')) return 'passes';
-    if (window.location.hash.includes('organizer')) return 'organizer';
-    return 'events';
-  });
+const ORGANIZER_ROLES = ['ORGANIZER', 'ADMIN'] as const;
 
-  const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
-
-  // Sync tab with hash if provided
+/** Old prototype links used #passes, #organizer, #verify. Send them to the real paths. */
+const LegacyHashRedirect: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash;
-      if (hash.includes('verify')) setActiveTab('verify');
-      else if (hash.includes('passes')) setActiveTab('passes');
-      else if (hash.includes('organizer')) setActiveTab('organizer');
-      else if (hash.includes('events')) setActiveTab('events');
+    const hash = location.hash.replace(/^#\/?/, '');
+    const map: Record<string, string> = {
+      events: '/events',
+      passes: '/passes',
+      organizer: '/organizer',
+      verify: '/verify',
     };
+    if (hash && map[hash]) navigate(map[hash], { replace: true });
+  }, [location.hash, navigate]);
+  return null;
+};
 
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+const VerifyRoute: React.FC = () => {
+  const { certificateId } = useParams();
+  return <CertificateVerificationView key={certificateId || 'lookup'} initialId={certificateId} />;
+};
 
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-    window.location.hash = tab;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+const AppShell: React.FC = () => {
+  const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
+  const canCreateEvents = !!currentUser && (ORGANIZER_ROLES as readonly string[]).includes(currentUser.role);
 
-  const handleEventCreated = (event: EventItem) => {
-    setActiveTab('organizer');
+  // Only organizers and admins can open the event wizard; everyone else is sent to sign in.
+  const openWizard = () => {
+    if (canCreateEvents) setIsWizardOpen(true);
+    else if (!currentUser) navigate('/login', { state: { from: '/events' } });
   };
 
   return (
-    <AuthProvider>
-      <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
-        {/* Navigation Bar */}
-        <Navbar
-          activeTab={activeTab}
-          setActiveTab={handleTabChange}
-          openCreateModal={() => setIsWizardOpen(true)}
-        />
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
+      <LegacyHashRedirect />
+      <Navbar openCreateModal={() => openWizard()} />
 
-        {/* Main Routed Content Area */}
-        <main className="flex-1">
-          {activeTab === 'events' && (
-            <EventDiscoveryView
-              onOpenWorkspace={() => handleTabChange('organizer')}
-              onOpenPasses={() => handleTabChange('passes')}
-              onOpenCreateWizard={() => setIsWizardOpen(true)}
-            />
-          )}
+      <main className="flex-1 flex flex-col">
+        <Routes>
+          {/* Public */}
+          <Route path="/" element={<Navigate to={{ pathname: '/events', hash: window.location.hash }} replace />} />
+          <Route
+            path="/events"
+            element={
+              <EventDiscoveryView
+                onOpenWorkspace={() => navigate('/organizer')}
+                onOpenPasses={() => navigate('/passes')}
+                onOpenCreateWizard={() => openWizard()}
+              />
+            }
+          />
+          <Route path="/verify" element={<VerifyRoute />} />
+          <Route path="/verify/:certificateId" element={<VerifyRoute />} />
+          <Route path="/certificates/:certificateId" element={<VerifyRoute />} />
 
-          {activeTab === 'passes' && (
-            <MyPassesView onExploreEvents={() => handleTabChange('events')} />
-          )}
+          {/* Signed-out only */}
+          <Route element={<GuestOnlyRoute />}>
+            <Route path="/login" element={<LoginView />} />
+            <Route path="/register" element={<RegisterView />} />
+            <Route path="/forgot-password" element={<ForgotPasswordView />} />
+          </Route>
 
-          {activeTab === 'organizer' && (
-            <OrganizerWorkspaceView onOpenCreateWizard={() => setIsWizardOpen(true)} />
-          )}
+          {/* Any signed-in user */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/passes" element={<MyPassesView onExploreEvents={() => navigate('/events')} />} />
+            <Route path="/bookings" element={<Navigate to="/passes" replace />} />
+            <Route path="/profile" element={<ProfileView />} />
+          </Route>
 
-          {activeTab === 'verify' && <CertificateVerificationView />}
-        </main>
+          {/* Organizers and admins */}
+          <Route element={<ProtectedRoute roles={[...ORGANIZER_ROLES]} />}>
+            <Route path="/organizer/*" element={<OrganizerWorkspaceView onOpenCreateWizard={() => openWizard()} />} />
+          </Route>
 
-        {/* Footer */}
-        <Footer />
+          <Route
+            path="*"
+            element={<AccessDeniedView title="Page not found" message="That page doesn't exist." />}
+          />
+        </Routes>
+      </main>
 
-        {/* Global Event Creation Wizard */}
-        <EventWizardModal
-          isOpen={isWizardOpen}
-          onClose={() => setIsWizardOpen(false)}
-          onEventCreated={handleEventCreated}
-        />
-      </div>
-    </AuthProvider>
+      <Footer />
+
+      <EventWizardModal
+        isOpen={isWizardOpen && canCreateEvents}
+        onClose={() => setIsWizardOpen(false)}
+        onEventCreated={() => navigate('/organizer')}
+      />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
