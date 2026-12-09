@@ -257,6 +257,10 @@ service cloud.firestore {
       allow update: if canCheckIn(regEventId())
         && onlyChanges(['physicalStatus', 'checkedInAt', 'checkedOutAt', 'reEnteredAt', 'updatedAt']);
 
+      // Event managers issuing certificates: certificate fields only.
+      allow update: if canManageEvent(regEventId())
+        && onlyChanges(['certificateEligible', 'certificateIssued', 'certificateId', 'updatedAt']);
+
       // Full-access roles: anything except identity links and the server-issued pass.
       allow update: if hasFullEventAccess(regEventId())
         && unchanged(['id', 'eventId', 'userId', 'bookingId', 'qrPayload', 'qrIssuedAt']);

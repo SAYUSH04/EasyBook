@@ -19,7 +19,7 @@ against the Firestore emulator with `npm run test:rules` (needs Java 11+).
 |---|---|---|
 | users | own doc; admin all | create own as `ATTENDEE` with no `organizationId`; edit only `name`, `phone`, `department`, `college`, `avatar`, `updatedAt`; admin anything |
 | events | public unless `DRAFT`; drafts to owner, staff, admin | create: `ORGANIZER`/`ADMIN` as themselves; edit: owner, admin, `EVENT_SETTINGS`/`FULL_ACCESS` staff; `organizerId` never changes |
-| registrations | own (`userId`), event owner, admin, assigned staff | create: signed-in user for themselves on a `REGISTRATION_OPEN` event, initial state only (no self-approval when `approvalRequired`); attendee may only cancel; approval staff change status fields; check-in staff change physical-status fields; full-access roles everything except ids |
+| registrations | own (`userId`), event owner, admin, assigned staff | create: signed-in user for themselves on a `REGISTRATION_OPEN` event, initial state only (no self-approval when `approvalRequired`); attendee may only cancel; approval staff change status fields; check-in staff change physical-status fields; event managers change certificate fields; full-access roles everything except ids |
 | teams | leader, members (`memberIds`), event staff/owner/admin | create: leader as themselves on an open event; edit: leader (while registration is open) or full-access roles; delete: full-access roles |
 | eventStaff | own assignment; owner/admin/`MANAGE_STAFF` | owner/admin; `MANAGE_STAFF` staff can assign others but not organizer access or themselves |
 | tickets | public | event managers |
