@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { loadPrivateKey, signPassToken } from './passToken.js';
 import * as booking from './booking.js';
+import * as payments from './payments.js';
 
 initializeApp();
 
@@ -40,6 +42,21 @@ export const setRegistrationStatus = onCall((request) =>
 export const promoteWaitlisted = onCall((request) =>
   booking.promoteWaitlisted(database(), requireUid(request), request.data ?? {})
 );
+
+/** The attendee reports the UPI reference number of their payment. */
+export const submitPayment = onCall((request) =>
+  payments.submitPayment(database(), requireUid(request), request.data ?? {})
+);
+
+/** The organizer confirms a payment, reports it missing, or records a refund. */
+export const reviewPayment = onCall((request) =>
+  payments.reviewPayment(database(), requireUid(request), request.data ?? {})
+);
+
+/** Frees seats that were held but never paid for. */
+export const releaseUnpaidSeats = onSchedule('every 5 minutes', async () => {
+  await payments.releaseUnpaidSeats(database());
+});
 
 /**
  * Issues a server-signed QR pass for a registration.
@@ -81,6 +98,8 @@ export const issuePassToken = onCall({ secrets: [qrSigningKey] }, async (request
       throw new HttpsError('permission-denied', 'You can only get passes for your own registrations.');
     }
   }
+
+  booking.assertPassAllowed(regSnap);
 
   const token = signPassToken(
     {

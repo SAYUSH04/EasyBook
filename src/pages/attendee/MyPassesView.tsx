@@ -18,9 +18,11 @@ import { getCertificateById } from '../../services/certificateService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { generateCertificatePDF } from '../../utils/certificatePdf';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
+import { PaymentModal } from '../../components/registration/PaymentModal';
+import { hasPaymentStep, isUnpaid, PAYMENT_LABELS } from '../../services/paymentService';
 import { Badge } from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
-import { formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate } from '../../utils/formatters';
 import confetti from 'canvas-confetti';
 
 export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExploreEvents }) => {
@@ -130,6 +132,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
                 <div className="flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge status={reg.status} />
+                    {reg.paymentStatus && <Badge status={reg.paymentStatus} label={PAYMENT_LABELS[reg.paymentStatus]} />}
                     <Badge status={reg.physicalStatus} />
                     <span className="font-mono text-[10px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
                       {reg.bookingId}
@@ -160,14 +163,23 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
 
                 {/* Right Actions: Show QR Pass & Certificate */}
                 <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
-                  <button
+                  {hasPaymentStep(reg) && (
+                    <button
+                      onClick={() => setActivePass({ reg, event: evt })}
+                      disabled={!evt}
+                      className="disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors"
+                    >
+                      {reg.paymentStatus === 'DUE' ? `Pay ${formatCurrency(reg.pricePaid)}` : 'Payment details'}
+                    </button>
+                  )}
+                  {!isUnpaid(reg) && <button
                     onClick={() => setActivePass({ reg, event: evt })}
                     disabled={!evt}
                     className="disabled:opacity-40 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
                   >
                     <QrCode className="w-3.5 h-3.5 text-emerald-400" />
                     Open Digital Pass
-                  </button>
+                  </button>}
 
                   {issuedCert && (
                     <button
@@ -186,7 +198,18 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
       )}
 
       {/* Digital Pass Modal */}
-      {activePass && (
+      {activePass && hasPaymentStep(activePass.reg) && (
+        <PaymentModal
+          onClose={() => setActivePass(null)}
+          onSubmitted={(reg) => {
+            setActivePass({ ...activePass, reg });
+            setRegistrations((all) => all.map((r) => (r.id === reg.id ? reg : r)));
+          }}
+          registration={activePass.reg}
+          event={activePass.event}
+        />
+      )}
+      {activePass && !hasPaymentStep(activePass.reg) && (
         <DigitalPassModal
           isOpen={!!activePass}
           onClose={() => setActivePass(null)}

@@ -16,7 +16,7 @@ const setRegistrationStatusFn = httpsCallable<{ registrationId: string; status: 
 );
 const promoteWaitlistedFn = httpsCallable<
   { eventId: string },
-  { promoted: { registrationId: string; attendeeName: string } | null }
+  { promoted: { registrationId: string; attendeeName: string; paymentDue: boolean } | null }
 >(functions, 'promoteWaitlisted');
 
 export async function fetchTicketsForEvent(eventId: string): Promise<TicketType[]> {
@@ -92,9 +92,11 @@ export async function updateRegistrationStatus(
   await setRegistrationStatusFn(clean({ registrationId, status, reason }));
 }
 
-/** Approves the next person on the waitlist. Returns their name, or null if nobody is waiting. */
-export async function promoteWaitlistedRegistration(eventId: string): Promise<string | null> {
-  return (await promoteWaitlistedFn({ eventId })).data.promoted?.attendeeName ?? null;
+/** Gives the next person on the waitlist a seat, held until they pay if the ticket has a price. Null if nobody is waiting. */
+export async function promoteWaitlistedRegistration(
+  eventId: string
+): Promise<{ attendeeName: string; paymentDue: boolean } | null> {
+  return (await promoteWaitlistedFn({ eventId })).data.promoted;
 }
 
 /** Message for a failed booking call. The functions send readable messages, except when they crash or cannot be reached. */

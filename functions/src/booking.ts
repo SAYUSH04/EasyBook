@@ -14,9 +14,23 @@ import { parseLocalDateTime } from './dateTime.js';
  * - events/{id}.waitlistSeq     last waitlist number handed out
  *
  * One registration is one seat, including for a team.
+ *
+ * A seat on a priced ticket stays PENDING, with a paymentStatus, until the
+ * organizer confirms the money arrived (payments.ts). Free tickets have no
+ * paymentStatus.
  */
 
 export type RegistrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WAITLISTED' | 'CANCELLED';
+
+/**
+ * DUE: seat held until paymentDueAt. SUBMITTED: the attendee says they paid.
+ * RELEASED: the seat was given up unpaid.
+ */
+export type PaymentStatus = 'DUE' | 'SUBMITTED' | 'PAID' | 'RELEASED' | 'REFUND_DUE' | 'REFUNDED';
+
+export const HOLD_MINUTES = 30;
+/** Longer, because nothing tells people the moment this happens: promoted from the waitlist, or payment not found. */
+export const LONG_HOLD_MINUTES = 24 * 60;
 
 export interface RegisterRequest {
   eventId?: unknown;
@@ -48,14 +62,14 @@ export function registrationIdFor(eventId: string, uid: string): string {
   return `reg_${createHash('sha256').update(`${eventId}|${uid}`).digest('hex').slice(0, 24)}`;
 }
 
-function docId(value: unknown, name: string): string {
+export function docId(value: unknown, name: string): string {
   if (typeof value !== 'string' || !value || value.length > 200 || value.includes('/')) {
     throw new HttpsError('invalid-argument', `${name} is required.`);
   }
   return value;
 }
 
-function text(value: unknown, label: string, max: number, required = false): string | undefined {
+export function text(value: unknown, label: string, max: number, required = false): string | undefined {
   if (value !== undefined && value !== null && typeof value !== 'string') {
     throw new HttpsError('invalid-argument', `${label} is not valid.`);
   }
@@ -78,7 +92,7 @@ function withoutUndefined<T extends object>(obj: T): T {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
 }
 
-async function inTransaction<T>(db: Firestore, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+export async function inTransaction<T>(db: Firestore, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   try {
     return await db.runTransaction(fn, TX_OPTIONS);
   } catch (err) {
@@ -108,11 +122,47 @@ function takeTurns<T>(key: string, task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function hasSeat(event: DocumentSnapshot, ticket: DocumentSnapshot): boolean {
+export function hasSeat(event: DocumentSnapshot, ticket: DocumentSnapshot): boolean {
   return (
     (ticket.get('soldCount') ?? 0) < (ticket.get('capacity') ?? 0) &&
     (event.get('registeredCount') ?? 0) < (event.get('capacity') ?? 0)
   );
+}
+
+const UPI_ID = /^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;
+
+export const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+const isUnpaid = (reg: DocumentSnapshot) => (reg.get('pricePaid') ?? 0) > 0 && reg.get('paymentStatus') !== 'PAID';
+
+/** Refuses a QR pass for a registration that still has to be paid for. */
+export function assertPassAllowed(reg: DocumentSnapshot) {
+  if (isUnpaid(reg)) {
+    throw new HttpsError('failed-precondition', 'Your pass is issued once the organizer confirms your payment.');
+  }
+}
+
+/** The payment fields of a seat that now has to be paid for. The payee is copied, so later edits do not affect it. */
+async function requestPayment(tx: Transaction, db: Firestore, eventId: string, holdMinutes: number) {
+  const settings = await tx.get(db.collection('paymentSettings').doc(eventId));
+  const upiId = settings.get('upiId');
+  if (typeof upiId !== 'string' || !UPI_ID.test(upiId)) {
+    throw new HttpsError('failed-precondition', 'The organizer has not set up payments for this event yet.');
+  }
+  return {
+    paymentStatus: 'DUE' as PaymentStatus,
+    paymentDueAt: minutesFromNow(holdMinutes),
+    payeeUpiId: upiId,
+    payeeName: String(settings.get('payeeName') || 'Event organizer'),
+  };
+}
+
+function readPrice(ticket: DocumentSnapshot): number {
+  const price = ticket.get('price') ?? 0;
+  if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
+    throw new HttpsError('failed-precondition', 'This ticket has no valid price. Please tell the organizer.');
+  }
+  return Math.round(price * 100) / 100;
 }
 
 function readTeam(event: DocumentSnapshot, input: RegisterRequest) {
@@ -205,6 +255,9 @@ export async function bookSeat(db: Firestore, uid: string, input: RegisterReques
           : 'You are already registered for this event. See My Passes.'
       );
     }
+    if (existing.get('paymentStatus') === 'REFUND_DUE') {
+      throw new HttpsError('failed-precondition', 'Your last booking is waiting for its refund. Please ask the organizer.');
+    }
     assertRegistrationOpen(event, ticket, Date.now());
     const team = readTeam(event, input);
     const customFieldsData = readCustomFields(event, input.customFieldsData);
@@ -214,7 +267,13 @@ export async function bookSeat(db: Firestore, uid: string, input: RegisterReques
     if (!seated && !event.get('waitlistEnabled')) {
       throw new HttpsError('resource-exhausted', 'Sorry, this ticket is sold out.');
     }
-    const status: RegistrationStatus = !seated ? 'WAITLISTED' : event.get('approvalRequired') ? 'PENDING' : 'APPROVED';
+    const price = readPrice(ticket);
+    const payment = seated && price > 0 ? await requestPayment(tx, db, eventId, HOLD_MINUTES) : {};
+    const status: RegistrationStatus = !seated
+      ? 'WAITLISTED'
+      : price > 0 || event.get('approvalRequired')
+        ? 'PENDING'
+        : 'APPROVED';
     const waitlistNumber = seated ? undefined : (event.get('waitlistSeq') ?? 0) + 1;
 
     const now = new Date().toISOString();
@@ -224,12 +283,13 @@ export async function bookSeat(db: Firestore, uid: string, input: RegisterReques
       eventId,
       ticketId,
       ticketName: ticket.get('name') as string,
-      pricePaid: (ticket.get('price') ?? 0) as number,
+      pricePaid: price,
       userId: uid,
       ...attendee,
       ...team,
       customFieldsData,
       status,
+      ...payment,
       waitlistNumber,
       physicalStatus: 'NOT_CHECKED_IN',
       qrPayload: '',
@@ -264,13 +324,13 @@ async function canReview(tx: Transaction, db: Firestore, uid: string, event: Doc
 }
 
 /** Writes a status change and moves the seat and waitlist counters with it. */
-function applyStatus(
+export function applyStatus(
   tx: Transaction,
   reg: DocumentSnapshot,
   event: DocumentSnapshot,
   ticket: DocumentSnapshot,
   status: RegistrationStatus,
-  reason?: string
+  extra: Record<string, unknown> = {}
 ) {
   const from = reg.get('status');
   const seatChange = Number(holdsSeat(status)) - Number(holdsSeat(from));
@@ -280,15 +340,24 @@ function applyStatus(
 
   tx.update(reg.ref, {
     status,
-    rejectionReason: status === 'REJECTED' && reason ? reason : FieldValue.delete(),
+    rejectionReason: FieldValue.delete(),
     waitlistNumber: FieldValue.delete(),
     updatedAt: new Date().toISOString(),
+    ...extra,
   });
   const ticketChange: Record<string, FieldValue> = {};
   if (seatChange) ticketChange.soldCount = FieldValue.increment(seatChange);
   if (from === 'WAITLISTED') ticketChange.waitlistCount = FieldValue.increment(-1);
   if (ticket.exists && Object.keys(ticketChange).length) tx.update(ticket.ref, ticketChange);
   if (seatChange) tx.update(event.ref, { registeredCount: FieldValue.increment(seatChange) });
+}
+
+/** What a rejected or cancelled registration owes, or is owed. */
+export function closePayment(reg: DocumentSnapshot): Record<string, unknown> {
+  const from = reg.get('paymentStatus') as PaymentStatus | undefined;
+  if (from === 'PAID') return { paymentStatus: 'REFUND_DUE' };
+  if (from === 'DUE') return { paymentStatus: 'RELEASED', paymentDueAt: FieldValue.delete() };
+  return {};
 }
 
 /**
@@ -324,13 +393,28 @@ export async function setRegistrationStatus(
         throw new HttpsError('failed-precondition', 'You have already checked in, so this cannot be cancelled.');
       }
       if (reg.get('status') === 'REJECTED') throw denied;
+      if (['SUBMITTED', 'PAID'].includes(reg.get('paymentStatus'))) {
+        throw new HttpsError('failed-precondition', 'You have paid for this ticket. Ask the organizer to cancel and refund it.');
+      }
     }
-    if (reg.get('status') !== status) applyStatus(tx, reg, event, ticket, status, reason);
+    if (reg.get('status') !== status) {
+      if (status === 'APPROVED' && isUnpaid(reg)) {
+        throw new HttpsError('failed-precondition', 'This ticket has not been paid for. Confirm the payment instead.');
+      }
+      // Closing it now would lose track of money that may have arrived.
+      if (status !== 'APPROVED' && reg.get('paymentStatus') === 'SUBMITTED') {
+        throw new HttpsError('failed-precondition', 'This attendee says they have paid. Confirm the payment or mark it not received first.');
+      }
+      applyStatus(tx, reg, event, ticket, status, {
+        ...(status === 'APPROVED' ? {} : closePayment(reg)),
+        ...(status === 'REJECTED' && reason ? { rejectionReason: reason } : {}),
+      });
+    }
     return { registrationId: reg.id, status };
   });
 }
 
-/** Approves the longest-waiting attendee whose ticket has a free seat. */
+/** Gives a free seat to the longest-waiting attendee: approved if free, or held until they pay. */
 export async function promoteWaitlisted(db: Firestore, uid: string, input: { eventId?: unknown }) {
   const eventRef = db.collection('events').doc(docId(input.eventId, 'eventId'));
 
@@ -353,7 +437,9 @@ export async function promoteWaitlisted(db: Firestore, uid: string, input: { eve
     if (!next) {
       throw new HttpsError('resource-exhausted', 'No seats are free yet.');
     }
-    applyStatus(tx, next, event, tickets.get(next.get('ticketId'))!, 'APPROVED');
-    return { promoted: { registrationId: next.id, attendeeName: next.get('attendeeName') as string } };
+    const paymentDue = isUnpaid(next);
+    const payment = paymentDue ? await requestPayment(tx, db, event.id, LONG_HOLD_MINUTES) : {};
+    applyStatus(tx, next, event, tickets.get(next.get('ticketId'))!, paymentDue ? 'PENDING' : 'APPROVED', payment);
+    return { promoted: { registrationId: next.id, attendeeName: next.get('attendeeName') as string, paymentDue } };
   });
 }

@@ -211,6 +211,22 @@ service cloud.firestore {
     }
 
     // =========================================================
+    // paymentSettings: where an event's ticket money goes, one doc
+    // per event. Staff cannot redirect it. Attendees get the UPI ID
+    // on their own registration, from the booking function.
+    // =========================================================
+    match /paymentSettings/{eventId} {
+      allow read: if hasFullEventAccess(eventId);
+      allow create, update: if (isAdmin() || isEventOwner(eventId))
+        && request.resource.data.keys().hasOnly(['upiId', 'payeeName', 'updatedAt'])
+        && request.resource.data.upiId.matches('^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$')
+        && request.resource.data.payeeName is string
+        && request.resource.data.payeeName.size() > 0
+        && request.resource.data.payeeName.size() <= 100;
+      allow delete: if false;
+    }
+
+    // =========================================================
     // registrations
     // - Created, approved, rejected, cancelled and promoted only by the
     //   booking Cloud Functions, which count seats in a transaction.
@@ -240,7 +256,10 @@ service cloud.firestore {
       allow update: if hasFullEventAccess(regEventId())
         && unchanged([
           'id', 'eventId', 'userId', 'bookingId', 'qrPayload', 'qrIssuedAt',
-          'ticketId', 'pricePaid', 'status', 'waitlistNumber'
+          'ticketId', 'pricePaid', 'status', 'waitlistNumber',
+          'paymentStatus', 'paymentDueAt', 'paymentReference', 'paymentNote',
+          'paymentSubmittedAt', 'paymentConfirmedAt', 'paymentConfirmedBy',
+          'refundedAt', 'refundedBy', 'payeeUpiId', 'payeeName'
         ]);
     }
 

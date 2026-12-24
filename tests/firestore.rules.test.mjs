@@ -239,6 +239,23 @@ describe('registrations', () => {
     await assertFails(updateDoc(doc(as('manager'), 'registrations', 'reg_alice'), { status: 'APPROVED' }));
     await assertFails(updateDoc(doc(as('checkStaff'), 'registrations', 'reg_alice'), { certificateId: 'forged' }));
   });
+  test('nobody marks a payment from the browser', async () => {
+    for (const who of ['alice', 'org', 'admin', 'regStaff']) {
+      for (const change of [{ paymentStatus: 'PAID' }, { pricePaid: 0 }, { payeeUpiId: 'thief@upi' }]) {
+        await assertFails(updateDoc(doc(as(who), 'registrations', 'reg_alice'), change));
+      }
+    }
+  });
+  test('only the event owner decides where ticket money goes', async () => {
+    const settings = { upiId: 'club@okaxis', payeeName: 'Tech Club', updatedAt: 'now' };
+    for (const who of ['alice', 'org2', 'manager', 'regStaff']) {
+      await assertFails(setDoc(doc(as(who), 'paymentSettings', 'ev_open'), settings));
+      await assertFails(getDoc(doc(as(who), 'paymentSettings', 'ev_open')));
+    }
+    await assertFails(setDoc(doc(as('org'), 'paymentSettings', 'ev_open'), { ...settings, upiId: 'not a upi id' }));
+    await assertSucceeds(setDoc(doc(as('org'), 'paymentSettings', 'ev_open'), settings));
+    await assertSucceeds(getDoc(doc(as('org'), 'paymentSettings', 'ev_open')));
+  });
   test('organizer of a different event cannot touch it', async () => {
     await assertFails(updateDoc(doc(as('org2'), 'registrations', 'reg_alice'), { status: 'REJECTED' }));
   });

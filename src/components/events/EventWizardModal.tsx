@@ -20,6 +20,7 @@ import { CertificateSettings, EventItem, TicketType } from '../../types';
 import { changeEventStatus, createEvent } from '../../services/eventService';
 import { createTicket } from '../../services/bookingService';
 import { createAttendanceBlock } from '../../services/attendanceService';
+import { isValidUpiId, savePaymentSettings } from '../../services/paymentService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { useAuth } from '../../context/AuthContext';
 
@@ -76,6 +77,10 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   const [ticketPrice, setTicketPrice] = useState<number>(0); // Commission-free 0 INR
   const [ticketCapacity, setTicketCapacity] = useState<number>(200);
 
+  const [upiId, setUpiId] = useState('');
+  const [payeeName, setPayeeName] = useState(currentOrg?.name || currentUser?.name || '');
+  const upiReady = isValidUpiId(upiId) && !!payeeName.trim();
+
   // Attendance Blocks
   const [blocks, setBlocks] = useState<Array<{ title: string; startTime: string; endTime: string }>>([
     { title: 'Block 1: Check-in & Keynote', startTime: '09:00 AM', endTime: '10:30 AM' },
@@ -129,6 +134,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
     { label: 'Venue and Schedule Configured', valid: !!date && !!venue },
     { label: 'Registration Capacity & Rules Set', valid: capacity > 0 },
     { label: 'Commission-Free Ticket Configured', valid: !!ticketName && ticketCapacity > 0 },
+    { label: 'UPI ID Added for the Paid Ticket', valid: !(ticketPrice > 0) || upiReady },
     { label: 'Session Attendance Blocks Configured', valid: blocks.length >= 1 },
     { label: 'Verifiable E-Certificate Rules Defined', valid: !certificateSettingsError(certificate, blocks.length) },
   ];
@@ -191,6 +197,8 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         saleEnd: registrationDeadline,
         active: true,
       });
+
+      if (ticketPrice > 0 && upiReady) await savePaymentSettings(newEvt.id, upiId, payeeName);
 
       // Create Attendance Blocks
       for (const b of blocks) {
@@ -550,6 +558,40 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {currentStep === 4 && ticketPrice > 0 && (
+        <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="wizard-upi" className="block text-xs font-medium text-slate-300 mb-1">UPI ID that receives the money</label>
+              <input
+                id="wizard-upi"
+                type="text"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="name@bank"
+                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="wizard-payee" className="block text-xs font-medium text-slate-300 mb-1">Name on that UPI account</label>
+              <input
+                id="wizard-payee"
+                type="text"
+                maxLength={100}
+                value={payeeName}
+                onChange={(e) => setPayeeName(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Attendees pay this UPI ID directly by QR code and enter their reference number. You confirm each payment in the
+            Payments tab, and only then is their pass issued.
+          </p>
+          {upiId && !isValidUpiId(upiId) && <p className="text-[11px] text-rose-300">This does not look like a UPI ID. Example: name@okaxis</p>}
         </div>
       )}
 
