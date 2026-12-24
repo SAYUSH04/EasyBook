@@ -16,6 +16,7 @@
     "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions"
   },
   "dependencies": {
+    "@fontsource/figtree": "^5.3.1",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
@@ -31,6 +32,7 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.7",
+    "three": "^0.188.0",
     "vite": "^8.3.0"
   },
   "devDependencies": {
@@ -41,6 +43,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
     "firebase-tools": "^15.38.1",

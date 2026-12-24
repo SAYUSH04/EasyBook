@@ -1,25 +1,103 @@
+@import "@fontsource/figtree/latin-400.css";
+@import "@fontsource/figtree/latin-500.css";
+@import "@fontsource/figtree/latin-600.css";
+@import "@fontsource/figtree/latin-700.css";
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", system-ui, sans-serif;
+
+  /* Text and surfaces */
+  --color-ink: #16181d;
+  --color-soft: #5d6370;
+  --color-line: #e3e5ea;
+  --color-wash: #f7f8fa;
+  --color-tint: #eef0f3;
+
+  /* Brand */
+  --color-brand: #2f4fe8;
+  --color-brand-deep: #1c35b0;
+  --color-brand-soft: #ebefff;
+  --color-brand-line: #b9c5fa;
+
+  /* Status */
+  --color-good: #11694a;
+  --color-good-soft: #d9f5e6;
+  --color-warn: #875100;
+  --color-warn-soft: #fff0c7;
+  --color-warn-line: #f0cd72;
+  --color-bad: #b3213f;
+  --color-bad-soft: #ffe3e8;
+  --color-bad-line: #f5a9b8;
+}
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased font-sans;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply bg-white text-ink antialiased font-sans;
+  }
+  button, a, summary, label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  @media (max-width: 640px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[10px] font-semibold text-base leading-none whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed;
+    transition: background-color 0.15s, transform 0.1s;
+    touch-action: manipulation;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-deep;
+  }
+  /* For an action repeated down a list, where solid buttons would shout. */
+  .btn-soft {
+    @apply bg-brand-soft text-brand-deep hover:bg-brand hover:text-white;
+  }
+  .btn-quiet {
+    @apply bg-white text-ink border border-line hover:bg-wash;
+  }
+  .field {
+    @apply w-full min-h-11 px-3 py-2 bg-white border border-[#c4c8d0] rounded-[10px] text-ink placeholder-soft transition-colors focus:outline-none focus:border-brand focus:ring-3 focus:ring-brand-soft disabled:opacity-60;
   }
 
-  /* Custom subtle scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  .page-in {
+    animation: fade-in 0.2s ease-out;
   }
-  ::-webkit-scrollbar-track {
-    background: #090d16;
+  .backdrop-in {
+    animation: fade-in 0.18s ease-out;
   }
-  ::-webkit-scrollbar-thumb {
-    background: #1e293b;
-    border-radius: 9999px;
+  .sheet-in {
+    animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(40px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

@@ -1,27 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Layers,
-  Calendar,
-  Users,
-  QrCode,
-  Award,
-  Download,
-  Shield,
-  Settings,
-  Plus,
-  Copy,
-  Pencil,
-  ChevronDown,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  ArrowUpRight,
-  TrendingUp,
-  FileSpreadsheet,
-  Trash2,
-  Sparkles,
-  IndianRupee,
-} from 'lucide-react';
+import { Download, Plus } from 'lucide-react';
 import {
   EventItem,
   Registration,
@@ -65,10 +43,12 @@ import { AttendanceWorkspace } from '../../components/attendance/AttendanceWorks
 import { EventEditModal } from '../../components/events/EventEditModal';
 import { describeCertificateRule } from '../../components/events/CertificateFields';
 import { Badge } from '../../components/common/Badge';
+import { EmptyState } from '../../components/common/EmptyState';
+import { Tabs } from '../../components/common/Tabs';
 import { Modal } from '../../components/common/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { generateCertificatePDF } from '../../utils/certificatePdf';
-import { formatDate, formatCurrency, formatDateTime } from '../../utils/formatters';
+import { formatCurrency, formatDate, sentenceCase } from '../../utils/formatters';
 import confetti from 'canvas-confetti';
 
 interface OrganizerWorkspaceViewProps {
@@ -189,7 +169,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const handleApproveRegistration = (regId: string) => reviewRegistration(regId, 'APPROVED');
 
   const handleRejectRegistration = async (regId: string) => {
-    const reason = prompt('Please specify rejection cause:');
+    const reason = prompt('Why is this registration being rejected?');
     if (reason) await reviewRegistration(regId, 'REJECTED', reason);
   };
 
@@ -199,10 +179,10 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
       const promoted = await promoteWaitlistedRegistration(currentEvent.id);
       alert(
         !promoted
-          ? 'No waitlisted registrations found.'
+          ? 'Nobody is on the waitlist.'
           : promoted.paymentDue
             ? `${promoted.attendeeName} now has a seat held for 24 hours. Tell them to pay from My Passes.`
-            : `Promoted ${promoted.attendeeName} to APPROVED!`
+            : `${promoted.attendeeName} now has a seat.`
       );
     } catch (e) {
       console.error(e);
@@ -256,7 +236,6 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
     await loadAll();
   };
 
-  // Funnel analytics calculation
   // Rejected, cancelled and waitlisted people do not hold a seat.
   const totalRegistered = registrations.filter((r) => r.status === 'APPROVED' || r.status === 'PENDING').length;
   const totalCheckedIn = registrations.filter((r) => r.physicalStatus !== 'NOT_CHECKED_IN').length;
@@ -264,6 +243,11 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const attendedCount = registrations.filter((r) => attendedIds.has(r.id)).length;
   const pctOfRegistered = (count: number) => (totalRegistered ? Math.round((count / totalRegistered) * 100) : 0);
   const certsIssuedCount = certificates.filter((c) => c.status === 'VALID').length;
+
+  const toCheckCount = registrations.filter((r) => r.paymentStatus === 'SUBMITTED').length;
+  const confirmedMoney = registrations
+    .filter((r) => r.paymentStatus === 'PAID')
+    .reduce((acc, r) => acc + (r.pricePaid || 0), 0);
 
   const filteredRegistrations = registrations.filter((r) => {
     const matchesQuery =
@@ -277,22 +261,27 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   });
 
   return (
-    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
-      {/* Top Event Selector & Actions Bar */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
+    <div className="page-in w-full max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12 space-y-6">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold">Your events</h1>
+          <button onClick={onOpenCreateWizard} className="btn btn-primary sm:hidden">
+            <Plus className="w-4 h-4" />
+            New event
+          </button>
+        </div>
+
+        {currentEvent && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
               <select
+                aria-label="Event"
                 value={selectedEventId}
                 onChange={(e) => {
                   setSelectedEventId(e.target.value);
                   loadAll(e.target.value);
                 }}
-                className="text-base font-bold text-white bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-500"
+                className="field sm:w-auto sm:max-w-md sm:pr-8 font-semibold"
               >
                 {events.map((evt) => (
                   <option key={evt.id} value={evt.id}>
@@ -300,200 +289,121 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                   </option>
                 ))}
               </select>
-              {currentEvent && <Badge status={currentEvent.publishedStatus} />}
+              <button onClick={() => setShowEditModal(true)} disabled={loading} className="btn btn-quiet">
+                Edit
+              </button>
+              <button onClick={handleDuplicate} className="btn btn-quiet" title="Make a copy of this event">
+                Duplicate
+              </button>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {currentOrg?.name || 'Operations Workspace'} • {formatDate(currentEvent?.date)} • {currentEvent?.venue}
-            </p>
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setShowEditModal(true)}
-            disabled={!currentEvent || loading}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-900 border border-slate-800 rounded-lg transition-colors disabled:opacity-40"
-          >
-            <Pencil className="w-3.5 h-3.5 text-slate-400" />
-            Edit
-          </button>
-
-          <button
-            onClick={handleDuplicate}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-900 border border-slate-800 rounded-lg transition-colors"
-            title="Duplicate event configuration with fresh IDs"
-          >
-            <Copy className="w-3.5 h-3.5 text-slate-400" />
-            Duplicate
-          </button>
-
-          <button
-            onClick={onOpenCreateWizard}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors shadow-xs"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Event
-          </button>
-        </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-soft">
+              <Badge status={currentEvent.publishedStatus} />
+              <span>
+                {formatDate(currentEvent.date)}, {currentEvent.venue}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {loadError && (
-        <div className="p-3 bg-rose-950/40 border border-rose-800/60 rounded-lg text-rose-300 text-xs">
-          Workspace data could not be loaded. {loadError}
-        </div>
+        <p role="alert" className="p-3 bg-bad-soft rounded-[10px] text-bad">
+          Your events could not be loaded. {loadError}
+        </p>
       )}
       {!loading && !loadError && !currentEvent && (
-        <div className="py-16 text-center text-xs text-slate-400">You have no events yet. Create one with New Event.</div>
+        <EmptyState
+          title="No events yet"
+          description="Create one and share it with the people you want to invite."
+          actionLabel="Create an event"
+          onAction={onOpenCreateWizard}
+        />
       )}
 
-      {/* Main Workspace Navigation Tabs */}
-      <div className="flex items-center gap-1 border-b border-slate-800 pb-2 overflow-x-auto text-xs">
-        {[
-          { id: 'overview', label: 'Overview & Funnel', icon: TrendingUp },
-          { id: 'attendance', label: 'Live Attendance & QR', icon: QrCode },
-          { id: 'attendees', label: `Attendees & Teams (${registrations.length})`, icon: Users },
-          { id: 'payments', label: `Payments (${registrations.filter((r) => r.paymentStatus === 'SUBMITTED').length} to check)`, icon: IndianRupee },
-          { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
-          { id: 'staff', label: `Staff & Roles (${staff.length})`, icon: Shield },
-          { id: 'exports', label: 'Data Exports', icon: FileSpreadsheet },
-          { id: 'settings', label: 'Settings & Status', icon: Settings },
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id as any)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
-                active
-                  ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {currentEvent && (
+        <Tabs
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: 'overview', label: 'Overview' },
+            { id: 'attendance', label: 'Check-in' },
+            { id: 'attendees', label: 'Attendees', count: registrations.length },
+            { id: 'payments', label: 'Payments', count: toCheckCount },
+            { id: 'certificates', label: 'Certificates', count: certificates.length },
+            { id: 'staff', label: 'Staff', count: staff.length },
+            { id: 'exports', label: 'Downloads' },
+            { id: 'settings', label: 'Status' },
+          ]}
+        />
+      )}
 
-      {/* TAB 1: OVERVIEW & FUNNEL */}
       {activeTab === 'overview' && currentEvent && (
-        <div className="space-y-6">
-          {/* Key Metrics Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
-              <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                Total Registrations
-              </span>
-              <p className="text-2xl font-bold font-mono text-white mt-1">
-                {totalRegistered}{' '}
-                <span className="text-xs font-normal text-slate-400">/ {currentEvent.capacity}</span>
-              </p>
-              <p className="text-[11px] text-emerald-400 mt-1">
-                {Math.round((totalRegistered / currentEvent.capacity) * 100)}% Capacity reached
-              </p>
-            </div>
-
-            <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
-              <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                In-Venue Check-In
-              </span>
-              <p className="text-2xl font-bold font-mono text-emerald-400 mt-1">
-                {totalCheckedIn}
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                {totalRegistered > 0 ? Math.round((totalCheckedIn / totalRegistered) * 100) : 0}% Check-in rate
-              </p>
-            </div>
-
-            <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
-              <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                Attended a Session
-              </span>
-              <p className="text-2xl font-bold font-mono text-teal-300 mt-1">
-                {attendedCount}
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">Attended at least one session</p>
-            </div>
-
-            <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
-              <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                Confirmed Payments
-              </span>
-              <p className="text-2xl font-bold font-mono text-white mt-1">
-                ₹{registrations.filter((r) => r.paymentStatus === 'PAID').reduce((acc, r) => acc + (r.pricePaid || 0), 0).toLocaleString('en-IN')}
-              </p>
-              <p className="text-[11px] text-emerald-400 mt-1">
-                {registrations.filter((r) => r.paymentStatus === 'SUBMITTED').length} waiting for you to check
-              </p>
-            </div>
-          </div>
-
-          {/* Registration -> Attendance -> Certificate Funnel */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-            <h3 className="text-xs font-semibold text-white mb-2 flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              Operational Conversion Funnel
-            </h3>
-            <p className="text-[11px] text-slate-400 mb-4">
-              How many registered people checked in, attended, qualified for a certificate and received one.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-center">
+        <div className="space-y-8">
+          <section>
+            <h2 className="text-lg font-semibold">
+              {totalRegistered} of {currentEvent.capacity} seats taken
+            </h2>
+            <ul className="mt-2 divide-y divide-line border-y border-line">
               {[
-                { stage: '1. Registered', count: totalRegistered, color: 'text-white' },
-                { stage: '2. Checked In', count: totalCheckedIn, color: 'text-emerald-400' },
-                { stage: '3. Attended', count: attendedCount, color: 'text-teal-300' },
-                { stage: '4. Cert Eligible', count: eligibleIds.size, color: 'text-amber-400' },
-                { stage: '5. Issued', count: certsIssuedCount, color: 'text-emerald-400' },
-              ].map((step, idx) => (
-                <div key={idx} className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
-                  <span className="text-[10px] uppercase font-mono text-slate-500">{step.stage}</span>
-                  <p className={`text-xl font-bold font-mono mt-1 ${step.color}`}>{step.count}</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{pctOfRegistered(step.count)}% of registered</p>
-                </div>
+                { stage: 'Registered', count: totalRegistered },
+                { stage: 'Checked in', count: totalCheckedIn },
+                { stage: 'Attended a session', count: attendedCount },
+                { stage: 'Qualify for a certificate', count: eligibleIds.size },
+                { stage: 'Certificate issued', count: certsIssuedCount },
+              ].map((step) => (
+                <li key={step.stage} className="py-3 grid grid-cols-[1fr_auto_3rem] sm:grid-cols-[14rem_1fr_3rem_3rem] items-center gap-x-4">
+                  <span>{step.stage}</span>
+                  <span className="hidden sm:block h-1.5 rounded-full bg-tint overflow-hidden">
+                    <span
+                      className="block h-full rounded-full bg-brand transition-[width] duration-500"
+                      style={{ width: `${Math.min(100, pctOfRegistered(step.count))}%` }}
+                    />
+                  </span>
+                  <span className="text-right font-semibold tabular-nums">{step.count}</span>
+                  <span className="text-right text-soft tabular-nums">{pctOfRegistered(step.count)}%</span>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
 
-          {/* Quick Shortcuts */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-between">
+          <ul className="divide-y divide-line border-y border-line">
+            <li className="py-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-semibold text-white">Live Attendance Console</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Launch the scanner and session block operations
+                <h3 className="font-semibold">
+                  {confirmedMoney > 0 ? `${formatCurrency(confirmedMoney)} in confirmed payments` : 'No confirmed payments'}
+                </h3>
+                <p className="text-soft">
+                  {toCheckCount === 0
+                    ? 'Nothing waiting for you to check.'
+                    : `${toCheckCount} ${toCheckCount === 1 ? 'payment is' : 'payments are'} waiting for you to check.`}
                 </p>
               </div>
-              <button
-                onClick={() => setActiveTab('attendance')}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-              >
-                Launch Console <ArrowUpRight className="w-3.5 h-3.5" />
+              <button onClick={() => setActiveTab('payments')} className="btn btn-soft">
+                Open payments
               </button>
-            </div>
-
-            <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-between">
+            </li>
+            <li className="py-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h4 className="text-xs font-semibold text-white">Waitlist Promotion</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Promote highest-priority waitlisted candidate
-                </p>
+                <h3 className="font-semibold">Check people in</h3>
+                <p className="text-soft">Scan passes at the door and at each session.</p>
               </div>
-              <button
-                onClick={handlePromoteWaitlist}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-lg hover:bg-amber-900/50"
-              >
-                Promote #1 <ArrowUpRight className="w-3.5 h-3.5" />
+              <button onClick={() => setActiveTab('attendance')} className="btn btn-soft">
+                Open check-in
               </button>
-            </div>
-          </div>
+            </li>
+            <li className="py-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-semibold">Waitlist</h3>
+                <p className="text-soft">Give a free seat to the first person waiting.</p>
+              </div>
+              <button onClick={handlePromoteWaitlist} className="btn btn-soft">
+                Promote next person
+              </button>
+            </li>
+          </ul>
         </div>
       )}
 
-      {/* TAB 2: LIVE ATTENDANCE WORKSPACE */}
       {activeTab === 'attendance' && currentEvent && (
         <AttendanceWorkspace event={currentEvent} onRefreshEvent={() => loadAll()} />
       )}
@@ -502,373 +412,247 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         <PaymentsPanel key={currentEvent.id} event={currentEvent} registrations={registrations} onChanged={() => loadAll()} />
       )}
 
-      {/* TAB 3: ATTENDEES & TEAMS */}
       {activeTab === 'attendees' && currentEvent && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
             <input
-              type="text"
-              placeholder="Search name, booking ID, email, or team..."
+              type="search"
+              aria-label="Search attendees"
+              placeholder="Name, email, booking ID or team"
               value={attendeeSearch}
               onChange={(e) => setAttendeeSearch(e.target.value)}
-              className="w-full sm:w-80 px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white"
+              className="field sm:flex-1"
             />
-
-            <div className="flex items-center gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-300"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="APPROVED">Approved</option>
-                <option value="PENDING">Pending Review</option>
-                <option value="WAITLISTED">Waitlisted</option>
-                <option value="REJECTED">Rejected</option>
-              </select>
-
-              <button
-                onClick={() => exportAttendeesCsv(currentEvent, registrations)}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-              >
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </button>
-            </div>
+            <select
+              aria-label="Status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="field flex-1 sm:flex-none sm:w-auto"
+            >
+              <option value="ALL">Everyone</option>
+              <option value="APPROVED">Approved</option>
+              <option value="PENDING">Pending</option>
+              <option value="WAITLISTED">Waitlisted</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+            <button onClick={() => exportAttendeesCsv(currentEvent, registrations)} className="btn btn-quiet">
+              <Download className="w-4 h-4" /> CSV
+            </button>
           </div>
 
-          <div className="overflow-x-auto border border-slate-800 rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950 text-slate-400 uppercase font-mono text-[10px] border-b border-slate-800">
-                <tr>
-                  <th className="py-2.5 px-3">Participant / Team</th>
-                  <th className="py-2.5 px-3">Contact</th>
-                  <th className="py-2.5 px-3">Ticket</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Physical Presence</th>
-                  <th className="py-2.5 px-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                {filteredRegistrations.map((reg) => (
-                  <tr key={reg.id} className="hover:bg-slate-800/40 transition-colors">
-                    <td className="py-2.5 px-3 font-medium text-white">
-                      <div>{reg.attendeeName}</div>
-                      {reg.teamName && (
-                        <div className="text-[11px] text-emerald-400">
-                          Team: {reg.teamName} ({reg.teamMembers?.length || 1} members)
-                        </div>
-                      )}
-                      <div className="text-[10px] font-mono text-slate-500">{reg.bookingId}</div>
-                    </td>
+          {filteredRegistrations.length === 0 ? (
+            <p className="py-10 text-center text-soft">
+              {registrations.length === 0 ? 'Nobody has registered yet.' : 'Nobody matches that search.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {filteredRegistrations.map((reg) => (
+                <li key={reg.id} className="py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold break-words">{reg.attendeeName}</p>
+                    <p className="text-soft break-words">
+                      {reg.attendeeEmail}
+                      {reg.attendeePhone && `, ${reg.attendeePhone}`}
+                    </p>
+                    <p className="text-sm text-soft">
+                      {reg.ticketName}, booking {reg.bookingId}
+                    </p>
+                    {reg.teamName && (
+                      <p className="text-sm text-soft">
+                        Team {reg.teamName} ({reg.teamMembers?.length || 1} members)
+                      </p>
+                    )}
+                  </div>
 
-                    <td className="py-2.5 px-3">
-                      <div>{reg.attendeeEmail}</div>
-                      <div className="text-[10px] text-slate-500">{reg.attendeePhone}</div>
-                    </td>
-
-                    <td className="py-2.5 px-3">
-                      <span>{reg.ticketName}</span>
-                    </td>
-
-                    <td className="py-2.5 px-3">
+                  <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-1.5">
                       <Badge status={reg.status} />
-                      {reg.paymentStatus && (
-                        <span className="text-[10px] text-slate-400 block mt-0.5">{PAYMENT_LABELS[reg.paymentStatus]}</span>
-                      )}
-                      {reg.waitlistNumber && (
-                        <span className="text-[10px] font-mono text-amber-400 block mt-0.5">
-                          Waitlist #{reg.waitlistNumber}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-2.5 px-3">
                       <Badge status={reg.physicalStatus} />
-                    </td>
-
-                    <td className="py-2.5 px-3 text-right">
-                      {reg.status === 'PENDING' && isUnpaid(reg) ? (
-                        <button onClick={() => setActiveTab('payments')} className="text-[11px] text-emerald-400 hover:underline">
-                          Open payment
-                        </button>
-                      ) : reg.status === 'PENDING' ? (
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleApproveRegistration(reg.id)}
-                            className="px-2 py-1 text-[11px] bg-emerald-950 text-emerald-400 border border-emerald-800 rounded hover:bg-emerald-900"
-                          >
+                    </div>
+                    {(reg.paymentStatus || !!reg.waitlistNumber) && (
+                      <p className="text-sm text-soft">
+                        {reg.paymentStatus && PAYMENT_LABELS[reg.paymentStatus]}
+                        {reg.paymentStatus && !!reg.waitlistNumber && ', '}
+                        {!!reg.waitlistNumber && `number ${reg.waitlistNumber} on the waitlist`}
+                      </p>
+                    )}
+                    {reg.status === 'PENDING' && isUnpaid(reg) ? (
+                      <button onClick={() => setActiveTab('payments')} className="btn btn-soft">
+                        Open payment
+                      </button>
+                    ) : (
+                      reg.status === 'PENDING' && (
+                        <div className="flex gap-2">
+                          <button onClick={() => handleApproveRegistration(reg.id)} className="btn btn-soft">
                             Approve
                           </button>
-                          <button
-                            onClick={() => handleRejectRegistration(reg.id)}
-                            className="px-2 py-1 text-[11px] bg-rose-950 text-rose-400 border border-rose-800 rounded hover:bg-rose-900"
-                          >
+                          <button onClick={() => handleRejectRegistration(reg.id)} className="btn btn-quiet text-bad">
                             Reject
                           </button>
                         </div>
-                      ) : (
-                        <span className="text-[11px] text-slate-500 font-mono">Processed</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      )
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* TAB 4: CERTIFICATES */}
       {activeTab === 'certificates' && currentEvent && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
-            <div>
-              <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-                <Award className="w-4 h-4 text-emerald-400" />
-                Rule-Based Certificate Engine
-              </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Rule: {describeCertificateRule(currentEvent.certificateSettings)}
-              </p>
-            </div>
-
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-soft">Who gets one: {describeCertificateRule(currentEvent.certificateSettings)}.</p>
             <button
               onClick={() => exportCertificatesCsv(currentEvent, certificates, registrations)}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
+              className="btn btn-quiet"
             >
-              <Download className="w-3.5 h-3.5" /> Export Certificates CSV
+              <Download className="w-4 h-4" /> CSV
             </button>
           </div>
 
-          <div className="overflow-x-auto border border-slate-800 rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950 text-slate-400 uppercase font-mono text-[10px] border-b border-slate-800">
-                <tr>
-                  <th className="py-2.5 px-3">Participant</th>
-                  <th className="py-2.5 px-3">Session Progress</th>
-                  <th className="py-2.5 px-3">Eligibility Rule Status</th>
-                  <th className="py-2.5 px-3">Certificate ID</th>
-                  <th className="py-2.5 px-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                {registrations.map((reg) => {
-                  const regRecords = records.filter(
-                    (r) => r.registrationId === reg.id && r.status === 'PRESENT'
-                  );
-                  const count = regRecords.length;
-                  const total = blocks.length;
-                  const isEligible = eligibleIds.has(reg.id);
-                  const issuedCert = certificates.find((c) => c.registrationId === reg.id);
+          {registrations.length === 0 ? (
+            <p className="py-10 text-center text-soft">Nobody has registered yet.</p>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {registrations.map((reg) => {
+                const count = records.filter((r) => r.registrationId === reg.id && r.status === 'PRESENT').length;
+                const issuedCert = certificates.find((c) => c.registrationId === reg.id);
 
-                  return (
-                    <tr key={reg.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="py-2.5 px-3 font-medium text-white">
-                        {reg.attendeeName}
-                        <div className="text-[10px] text-slate-500">{reg.attendeeEmail}</div>
-                      </td>
-
-                      <td className="py-2.5 px-3 font-mono">
-                        {count} / {total} Sessions
-                      </td>
-
-                      <td className="py-2.5 px-3">
-                        {isEligible ? (
-                          <span className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Eligible
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-slate-500">Incomplete Attendance</span>
-                        )}
-                      </td>
-
-                      <td className="py-2.5 px-3 font-mono text-[11px]">
-                        {issuedCert ? issuedCert.certificateNumber : '—'}
-                      </td>
-
-                      <td className="py-2.5 px-3 text-right">
-                        {issuedCert ? (
-                          <button
-                            onClick={() => generateCertificatePDF(issuedCert)}
-                            className="px-2.5 py-1 text-[11px] font-medium text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded"
-                          >
-                            Download PDF
-                          </button>
-                        ) : isEligible ? (
-                          <button
-                            onClick={() => handleIssueCertForReg(reg)}
-                            className="px-2.5 py-1 text-[11px] font-medium text-emerald-300 bg-emerald-950 border border-emerald-700 rounded hover:bg-emerald-900"
-                          >
-                            Generate & Issue
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-600">Pending</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                return (
+                  <li key={reg.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold break-words">{reg.attendeeName}</p>
+                      <p className="text-soft break-words">{reg.attendeeEmail}</p>
+                      <p className="text-sm text-soft">
+                        {count} of {blocks.length} sessions attended
+                        {issuedCert && <span className="block break-all">{issuedCert.certificateNumber}</span>}
+                      </p>
+                    </div>
+                    <div className="shrink-0">
+                      {issuedCert ? (
+                        <button onClick={() => generateCertificatePDF(issuedCert)} className="btn btn-quiet">
+                          <Download className="w-4 h-4" /> Download PDF
+                        </button>
+                      ) : eligibleIds.has(reg.id) ? (
+                        <button onClick={() => handleIssueCertForReg(reg)} className="btn btn-soft">
+                          Issue certificate
+                        </button>
+                      ) : (
+                        <span className="text-soft">Does not qualify yet</span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* TAB 6: STAFF & ROLES */}
       {activeTab === 'staff' && currentEvent && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div>
-              <h3 className="text-xs font-semibold text-white">Event-Scoped Staff & Permissions</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Volunteers sign up first, then you add them here. They get a Check-in page for this event only, after reloading the site.
-              </p>
-            </div>
-            <button
-              onClick={() => setShowAddStaffModal(true)}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg"
-            >
-              <Plus className="w-3.5 h-3.5" /> Assign Staff
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <p className="text-soft max-w-lg">
+              Volunteers sign up first, then you add them here. They get a Check-in page for this event only, after
+              reloading the site.
+            </p>
+            <button onClick={() => setShowAddStaffModal(true)} className="btn btn-primary shrink-0">
+              <Plus className="w-4 h-4" /> Add staff
             </button>
           </div>
 
-          <div className="space-y-3">
-            {staff.map((s) => (
-              <div
-                key={s.id}
-                className="p-3 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs"
-              >
-                <div>
-                  <h4 className="font-semibold text-white">{s.userName}</h4>
-                  <p className="text-[11px] text-slate-400">{s.userEmail}</p>
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    <span className="px-1.5 py-0.2 bg-emerald-950 text-emerald-400 border border-emerald-800 rounded text-[10px] font-mono">
-                      Role: {s.role}
-                    </span>
-                    {s.permissions.map((p, i) => (
-                      <span key={i} className="px-1.5 py-0.2 bg-slate-800 text-slate-300 rounded text-[10px]">
-                        {p}
-                      </span>
-                    ))}
+          {staff.length === 0 ? (
+            <p className="py-10 text-center text-soft">No staff on this event yet.</p>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {staff.map((s) => (
+                <li key={s.id} className="py-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold break-words">{s.userName}</p>
+                    <p className="text-soft break-words">{s.userEmail}</p>
+                    <p className="text-sm text-soft">
+                      {sentenceCase(s.role)}
+                      {s.permissions.length > 0 && `. Can use: ${s.permissions.map((p) => p.replace(/_/g, ' ').toLowerCase().replace('qr', 'QR')).join(', ')}.`}
+                    </p>
                   </div>
-                </div>
-
-                {s.role !== 'ORGANIZER' && (
-                  <button
-                    onClick={() => handleRemoveStaff(s.id)}
-                    className="p-1.5 text-slate-500 hover:text-rose-400 rounded hover:bg-slate-800"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+  
+                  {s.role !== 'ORGANIZER' && (
+                    <button onClick={() => handleRemoveStaff(s.id)} className="btn btn-quiet text-bad shrink-0">
+                      Remove
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* TAB 7: DATA EXPORTS */}
       {activeTab === 'exports' && currentEvent && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div>
-            <h3 className="text-xs font-semibold text-white">Full Operations Data Export Suite</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Download this event's records as CSV files.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between">
-              <div>
-                <h4 className="font-semibold text-white text-xs">Registered Attendees List</h4>
-                <p className="text-[11px] text-slate-400">Complete bookings, contact details, teams</p>
-              </div>
-              <button
-                onClick={() => exportAttendeesCsv(currentEvent, registrations)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-              >
-                <Download className="w-3.5 h-3.5" /> CSV
-              </button>
-            </div>
-
-            <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between">
-              <div>
-                <h4 className="font-semibold text-white text-xs">Session Attendance Matrix</h4>
-                <p className="text-[11px] text-slate-400">Block-by-block presence matrix & percentages</p>
-              </div>
-              <button
-                onClick={() =>
-                  exportSessionAttendanceMatrixCsv(currentEvent, registrations, blocks, records)
-                }
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-              >
-                <Download className="w-3.5 h-3.5" /> CSV
-              </button>
-            </div>
-
-            <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between">
-              <div>
-                <h4 className="font-semibold text-white text-xs">Issued Certificates Record</h4>
-                <p className="text-[11px] text-slate-400">Certificate IDs, verification links, criteria</p>
-              </div>
-              <button
-                onClick={() => exportCertificatesCsv(currentEvent, certificates, registrations)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-              >
-                <Download className="w-3.5 h-3.5" /> CSV
-              </button>
-            </div>
-
-            <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between">
-              <div>
-                <h4 className="font-semibold text-white text-xs">Full Audit Log Trail</h4>
-                <p className="text-[11px] text-slate-400">Every check-in, session and certificate action, in order</p>
-              </div>
-              <button
-                onClick={async () => {
+        <div>
+          <p className="text-soft">CSV files open in Excel or Google Sheets.</p>
+          <ul className="mt-4 divide-y divide-line border-y border-line">
+            {[
+              {
+                title: 'Attendees',
+                description: 'Bookings, contact details and teams',
+                onClick: () => exportAttendeesCsv(currentEvent, registrations),
+              },
+              {
+                title: 'Attendance',
+                description: 'Who was present at each session',
+                onClick: () => exportSessionAttendanceMatrixCsv(currentEvent, registrations, blocks, records),
+              },
+              {
+                title: 'Certificates',
+                description: 'Certificate IDs and verification links',
+                onClick: () => exportCertificatesCsv(currentEvent, certificates, registrations),
+              },
+              {
+                title: 'History',
+                description: 'Every check-in, session and certificate action, in order',
+                onClick: async () => {
                   const logs = await fetchAuditLogsForEvent(currentEvent.id);
                   exportAuditLogsCsv(currentEvent, logs);
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-              >
-                <Download className="w-3.5 h-3.5" /> CSV
-              </button>
-            </div>
-          </div>
+                },
+              },
+            ].map((file) => (
+              <li key={file.title} className="py-4 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">{file.title}</h3>
+                  <p className="text-soft">{file.description}</p>
+                </div>
+                <button onClick={file.onClick} aria-label={`Download ${file.title.toLowerCase()}`} className="btn btn-soft shrink-0">
+                  <Download className="w-4 h-4" /> CSV
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {/* TAB 8: SETTINGS & STATUS */}
       {activeTab === 'settings' && currentEvent && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div>
-            <h3 className="text-xs font-semibold text-white">Event Lifecycle Management</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Transition event state across the operational lifecycle.
-            </p>
+        <fieldset>
+          <legend className="text-soft">People can only book while registration is open.</legend>
+          <div className="mt-4 divide-y divide-line border-y border-line">
+            {(
+              ['DRAFT', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'ONGOING', 'COMPLETED', 'CANCELLED'] as const
+            ).map((st) => (
+              <label key={st} className="flex items-center gap-3 min-h-12 cursor-pointer">
+                <input
+                  type="radio"
+                  name="event-status"
+                  checked={currentEvent.publishedStatus === st}
+                  onChange={() => handleStatusChange(st)}
+                  className="w-5 h-5 accent-brand"
+                />
+                <span className={currentEvent.publishedStatus === st ? 'font-semibold' : ''}>{sentenceCase(st)}</span>
+              </label>
+            ))}
           </div>
-
-          <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
-            <span className="text-xs font-medium text-slate-300 block">Change Lifecycle State:</span>
-            <div className="flex flex-wrap gap-2">
-              {(
-                ['DRAFT', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'ONGOING', 'COMPLETED', 'CANCELLED'] as const
-              ).map((st) => (
-                <button
-                  key={st}
-                  onClick={() => handleStatusChange(st)}
-                  className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
-                    currentEvent.publishedStatus === st
-                      ? 'bg-emerald-400 text-slate-950 shadow-xs'
-                      : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {st.replace(/_/g, ' ')}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        </fieldset>
       )}
 
       {showEditModal && currentEvent && (
@@ -880,69 +664,52 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         />
       )}
 
-      {/* ASSIGN STAFF MODAL */}
       <Modal
         isOpen={showAddStaffModal}
         onClose={() => setShowAddStaffModal(false)}
-        title="Assign Staff Member"
-        subtitle={`Event: ${currentEvent?.name}`}
+        title="Add staff"
+        subtitle={currentEvent?.name}
         maxWidth="md"
       >
-        <form onSubmit={handleAddStaffSubmit} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-slate-300 mb-1">Staff Member Name *</label>
+        <form onSubmit={handleAddStaffSubmit} className="space-y-4">
+          <label className="block">
+            <span className="block font-medium mb-1">Name</span>
             <input
               type="text"
               required
               value={newStaffName}
               onChange={(e) => setNewStaffName(e.target.value)}
-              placeholder="e.g. Rahul Sharma"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
+              className="field"
             />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 mb-1">Email Address *</label>
+          </label>
+          <label className="block">
+            <span className="block font-medium mb-1">Email</span>
             <input
               type="email"
               required
               value={newStaffEmail}
               onChange={(e) => setNewStaffEmail(e.target.value)}
               placeholder="The email they signed up with"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
+              className="field"
             />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 mb-1">Assigned Operational Role</label>
-            <select
-              value={newStaffRole}
-              onChange={(e) => setNewStaffRole(e.target.value as any)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
-            >
-              <option value="CHECK_IN_STAFF">CHECK_IN_STAFF (QR scanning & re-entry)</option>
-              <option value="ATTENDANCE_MANAGER">ATTENDANCE_MANAGER (Blocks & Mass Attendance)</option>
+          </label>
+          <label className="block">
+            <span className="block font-medium mb-1">What they can do</span>
+            <select value={newStaffRole} onChange={(e) => setNewStaffRole(e.target.value as any)} className="field">
+              <option value="CHECK_IN_STAFF">Scan passes and handle re-entry</option>
+              <option value="ATTENDANCE_MANAGER">Also run sessions and mark groups present</option>
             </select>
-          </div>
-
+          </label>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowAddStaffModal(false)}
-              className="px-3 py-1.5 text-slate-400 bg-slate-800 rounded"
-            >
+            <button type="button" onClick={() => setShowAddStaffModal(false)} className="btn btn-quiet">
               Cancel
             </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded"
-            >
-              Assign Role
+            <button type="submit" className="btn btn-primary">
+              Add
             </button>
           </div>
         </form>
       </Modal>
-
     </div>
   );
 };

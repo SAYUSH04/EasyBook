@@ -44,31 +44,30 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/75 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-ink/50 backdrop-in">
+      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      {/* A sheet from the bottom edge on phones, a centred panel on larger screens. */}
       <div
-        className="fixed inset-0"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-slate-900 border border-slate-800 rounded-xl shadow-2xl z-10 my-8 overflow-hidden text-slate-100 flex flex-col max-h-[90vh]`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white text-ink rounded-t-2xl sm:rounded-2xl z-10 overflow-hidden sheet-in flex flex-col max-h-[94dvh] sm:max-h-[90vh]`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800/80 bg-slate-900/90">
-          <div>
-            <h3 className="text-lg font-semibold text-white tracking-tight">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 pb-3">
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold leading-snug break-words">{title}</h2>
+            {subtitle && <p className="text-[15px] text-soft mt-0.5">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            aria-label="Close"
+            className="shrink-0 w-11 h-11 -mt-2 -mr-2.5 flex items-center justify-center rounded-full text-soft hover:bg-tint hover:text-ink transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content body */}
-        <div className="p-6 overflow-y-auto flex-1">{children}</div>
+        <div className="px-5 sm:px-6 pt-2 pb-6 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );

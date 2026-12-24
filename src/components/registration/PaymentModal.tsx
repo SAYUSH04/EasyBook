@@ -66,15 +66,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ onClose, onSubmitted
 
   if (registration.paymentStatus === 'SUBMITTED') {
     return (
-      <Modal isOpen onClose={onClose} title="Payment being checked" subtitle={`${event.name} • ${registration.bookingId}`} maxWidth="md">
-        <div className="space-y-3 text-sm text-slate-300">
+      <Modal isOpen onClose={onClose} title="Payment being checked" subtitle={`${event.name} · ${registration.bookingId}`} maxWidth="md">
+        <div className="space-y-3">
           <p>
             The organizer will look for your {formatCurrency(registration.pricePaid)} payment with reference{' '}
-            <span className="font-mono text-white">{registration.paymentReference}</span>. Your seat is held until then.
+            <span className="font-semibold">{registration.paymentReference}</span>. Your seat is held until then.
           </p>
           <p>Your QR pass appears in My Passes once they confirm it. Check back there before the event.</p>
           <div className="flex justify-end pt-2">
-            <button onClick={onClose} className="px-4 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg">
+            <button onClick={onClose} className="btn btn-primary">
               Done
             </button>
           </div>
@@ -88,12 +88,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ onClose, onSubmitted
       isOpen
       onClose={onClose}
       title={released ? 'Your seat was released' : `Pay ${formatCurrency(registration.pricePaid)} by UPI`}
-      subtitle={`${event.name} • ${registration.bookingId}`}
+      subtitle={`${event.name} · ${registration.bookingId}`}
       maxWidth="md"
     >
-      <div className="space-y-4 text-xs text-slate-300">
+      <div className="space-y-4">
         {registration.paymentNote && (
-          <div className="p-3 bg-amber-950/40 border border-amber-800/60 rounded-lg text-amber-300">{registration.paymentNote}</div>
+          <div className="p-3 bg-warn-soft rounded-[10px] text-warn">{registration.paymentNote}</div>
         )}
 
         {released ? (
@@ -104,26 +104,26 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ onClose, onSubmitted
         ) : (
           <>
             {registration.paymentDueAt && (
-              <p className="flex items-center gap-1.5 text-amber-300">
+              <p className="flex items-center gap-1.5 text-warn">
                 <Clock className="w-3.5 h-3.5 shrink-0" />
                 Your seat is held until {formatDateTime(registration.paymentDueAt)}. Pay and enter the reference number before then.
               </p>
             )}
-            <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex flex-col items-center gap-3 text-center">
-              {qrUrl && <img src={qrUrl} alt="UPI payment QR code" className="w-48 h-48 bg-white rounded-lg p-2" />}
+            <div className="flex flex-col items-center gap-3 text-center">
+              {qrUrl && <img src={qrUrl} alt="UPI payment QR code" className="w-48 h-48 bg-white rounded-xl p-2" />}
               <div>
-                <p className="text-slate-400">Paying {registration.payeeName}</p>
+                <p className="text-soft">Paying {registration.payeeName}</p>
                 <p className="flex items-center justify-center gap-2 mt-1">
-                  <span className="font-mono text-sm text-white break-all">{registration.payeeUpiId}</span>
-                  <button type="button" onClick={handleCopy} className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300">
+                  <span className="font-semibold break-all">{registration.payeeUpiId}</span>
+                  <button type="button" onClick={handleCopy} className="flex items-center gap-1 text-brand hover:text-brand">
                     <Copy className="w-3.5 h-3.5" /> {copied ? 'Copied' : 'Copy'}
                   </button>
                 </p>
               </div>
-              <a href={link} className="sm:hidden px-4 py-2 font-semibold text-emerald-400 border border-emerald-800/60 rounded-lg">
+              <a href={link} className="btn btn-quiet sm:hidden">
                 Open UPI app
               </a>
-              <p className="text-slate-500">
+              <p className="text-soft">
                 Scan the code from another screen, or copy the UPI ID into any payment app and send exactly{' '}
                 {formatCurrency(registration.pricePaid)}.
               </p>
@@ -132,7 +132,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ onClose, onSubmitted
         )}
 
         <form onSubmit={handleSubmit} className="space-y-2">
-          <label htmlFor="upi-reference" className="block font-medium text-white">
+          <label htmlFor="upi-reference" className="block font-medium text-ink">
             UPI reference number (UTR)
           </label>
           <input
@@ -144,22 +144,22 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ onClose, onSubmitted
             value={reference}
             onChange={(e) => setReference(e.target.value)}
             placeholder="12 digits"
-            className="w-full px-3 py-2 font-mono text-sm bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+            className="field tabular-nums"
           />
-          <p className="text-slate-500">After you pay, it is shown in the payment's details in your UPI app.</p>
+          <p className="text-soft">After you pay, it is shown in the payment's details in your UPI app.</p>
           {errorMsg && (
-            <p role="alert" className="flex items-center gap-1.5 text-rose-300">
+            <p role="alert" className="flex items-center gap-1.5 text-bad">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {errorMsg}
             </p>
           )}
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-slate-400 hover:text-white">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="btn btn-quiet">
               {released ? 'Close' : 'Pay later from My Passes'}
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 rounded-lg"
+              className="btn btn-primary"
             >
               {submitting ? 'Sending...' : 'I have paid'}
             </button>

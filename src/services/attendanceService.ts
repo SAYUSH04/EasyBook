@@ -369,7 +369,7 @@ async function processQRScanUnsafe(
       return {
         success: false,
         isDuplicate: true,
-        message: `DUPLICATE SCAN: ${registration.attendeeName} is already marked PRESENT for "${activeBlock.title}".`,
+        message: `${registration.attendeeName} is already marked present for "${activeBlock.title}".`,
         duplicateScanDetails: {
           scannedAt: outcome.duplicateOf.timestamp,
           scannerName: outcome.duplicateOf.actorName,
@@ -384,8 +384,8 @@ async function processQRScanUnsafe(
   return {
     success: true,
     message: isFirstAdmission
-      ? `Primary Check-In verified for ${registration.attendeeName} (${registration.ticketName})`
-      : `Session Attendance marked for "${activeBlock?.title || 'General Venue'}"`,
+      ? `${registration.attendeeName} is checked in.`
+      : `${registration.attendeeName} is marked present for "${activeBlock?.title || 'the venue'}".`,
     registration,
     block: activeBlock || undefined,
     actionTaken: isFirstAdmission ? 'PRIMARY_CHECK_IN' : 'SESSION_MARKED',
@@ -601,7 +601,7 @@ export async function calculateAttendanceDropOff(
 
     const dropOffSummary =
       dropOffFromPreviousCount > 0
-        ? `${dropOffFromPreviousCount} attendees did not continue to this session (${100 - retentionFromPreviousPct}% drop)`
+        ? `${dropOffFromPreviousCount} ${idx === 0 ? 'fewer than checked in' : 'fewer than the session before'}`
         : 'Full retention maintained';
 
     return {

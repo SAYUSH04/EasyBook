@@ -64,7 +64,7 @@ export const RegisterView: React.FC = () => {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" state={{ from }} className="text-emerald-400 hover:text-emerald-300 font-medium">
+          <Link to="/login" state={{ from }} className="text-brand">
             Sign in
           </Link>
         </>
@@ -91,7 +91,7 @@ export const RegisterView: React.FC = () => {
           disabled={busy}
         />
         <AuthField id="reg-confirm" label="Confirm password" type="password" autoComplete="new-password" required value={form.confirm} onChange={set('confirm')} disabled={busy} />
-        <p className="text-[11px] text-slate-500">
+        <p className="text-sm text-soft">
           New accounts are attendee accounts. Organizer and staff access is granted by a platform admin.
         </p>
         <AuthSubmit busy={busy}>{busy ? 'Creating account…' : 'Create account'}</AuthSubmit>
