@@ -147,6 +147,7 @@ export async function issueCertificate(
   const ref = doc(collection(db, CERT_COLLECTION));
   const certNumber = generateCertificateNumber();
 
+  // Certificates are publicly readable, so contact details stay on the registration.
   const newCert: CertificateRecord = {
     id: ref.id,
     certificateNumber: certNumber,
@@ -154,7 +155,6 @@ export async function issueCertificate(
     eventName: event.name,
     registrationId: registration.id,
     participantName: registration.attendeeName,
-    participantEmail: registration.attendeeEmail,
     certificateType: event.certificateSettings?.type || 'COMPLETION',
     status: 'VALID',
     issueDate: now,

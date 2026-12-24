@@ -244,7 +244,6 @@ export interface CertificateRecord {
   eventName: string;
   registrationId: string;
   participantName: string;
-  participantEmail: string;
   certificateType: CertificateType;
   status: CertificateStatus;
   issueDate: string;

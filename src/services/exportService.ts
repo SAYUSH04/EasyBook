@@ -119,7 +119,8 @@ export function exportSessionAttendanceMatrixCsv(
   triggerCsvDownload(content, `${event.slug}_session_attendance_matrix.csv`);
 }
 
-export function exportCertificatesCsv(event: EventItem, certificates: CertificateRecord[]) {
+export function exportCertificatesCsv(event: EventItem, certificates: CertificateRecord[], registrations: Registration[]) {
+  const emails = new Map(registrations.map((r) => [r.id, r.attendeeEmail]));
   const headers = [
     'Certificate Number',
     'Participant Name',
@@ -137,7 +138,7 @@ export function exportCertificatesCsv(event: EventItem, certificates: Certificat
     [
       escapeCsv(c.certificateNumber),
       escapeCsv(c.participantName),
-      escapeCsv(c.participantEmail),
+      escapeCsv(emails.get(c.registrationId)),
       escapeCsv(c.certificateType),
       escapeCsv(c.status),
       escapeCsv(c.sessionsAttendedCount),
