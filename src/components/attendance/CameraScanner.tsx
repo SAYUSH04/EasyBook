@@ -88,26 +88,24 @@ export const CameraScanner: React.FC<CameraScannerProps> = ({ onScan }) => {
   }, [on]);
 
   return (
-    <div className="mb-4">
+    <div>
       <button
         type="button"
         onClick={() => {
           setError('');
           setOn(!on);
         }}
-        className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
-          on ? 'text-slate-200 bg-slate-800 hover:bg-slate-700' : 'text-slate-950 bg-emerald-400 hover:bg-emerald-300'
-        }`}
+        className={`btn w-full ${on ? 'btn-quiet' : 'btn-primary'}`}
       >
-        {on ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+        {on ? <CameraOff className="w-5 h-5" /> : <Camera className="w-5 h-5" />}
         {on ? 'Stop camera' : 'Scan with camera'}
       </button>
       {on && (
-        <div className="mt-3 rounded-lg overflow-hidden border border-slate-800 bg-black">
+        <div className="mt-3 rounded-[10px] overflow-hidden bg-ink">
           <video ref={videoRef} className="w-full max-h-80 object-cover" muted playsInline />
         </div>
       )}
-      {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-bad">{error}</p>}
     </div>
   );
 };

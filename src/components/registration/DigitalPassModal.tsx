@@ -1,21 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import {
-  QrCode,
-  Calendar,
-  MapPin,
-  Users,
-  Award,
-  Download,
-  Share2,
-  CheckCircle2,
-  Clock,
-  Printer,
-} from 'lucide-react';
+import { Award, Printer } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Registration, EventItem } from '../../types';
 import { generateQRDataUrl, isSignedPassToken } from '../../utils/qr';
 import { requestSignedPass, describePassError } from '../../services/passTokenService';
 import { Badge } from '../common/Badge';
+import { Mascot } from '../mascot/Mascot';
+import { shortTime } from '../../utils/eventLook';
 import { formatDate } from '../../utils/formatters';
 
 interface DigitalPassModalProps {
@@ -24,7 +15,17 @@ interface DigitalPassModalProps {
   registration: Registration | null;
   event: EventItem | null;
   onOpenCertificate?: () => void;
+  /** Shown straight after booking, so it says so. */
+  justBooked?: boolean;
 }
+
+/** Why there is no code to show yet. Only an approved booking gets one, because the door turns the others away. */
+const NO_CODE: Record<string, { title: string; text: string }> = {
+  PENDING: { title: 'Waiting for the organizer', text: 'Your code appears here once they approve your booking.' },
+  WAITLISTED: { title: 'This event is full', text: 'Your code appears here if the organizer gives you a seat.' },
+  REJECTED: { title: 'The organizer declined this booking', text: '' },
+  CANCELLED: { title: 'This booking was cancelled', text: '' },
+};
 
 export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   isOpen,
@@ -32,12 +33,15 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   registration,
   event,
   onOpenCertificate,
+  justBooked = false,
 }) => {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [passError, setPassError] = useState<string>('');
 
+  const noCode = registration ? NO_CODE[registration.status] : undefined;
+
   useEffect(() => {
-    if (!registration || !isOpen) return;
+    if (!registration || !isOpen || noCode) return;
     let cancelled = false;
     setQrUrl('');
     setPassError('');
@@ -74,146 +78,105 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Official Digital Event Pass"
-      subtitle={`Booking Credential: ${registration.bookingId}`}
+      title={event.name}
+      subtitle={`${formatDate(event.date)}, ${shortTime(event.startTime)} · ${event.venue}`}
       maxWidth="md"
     >
       <div className="space-y-4">
-        {/* Pass Card */}
-        <div className="relative bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-emerald-500/40 rounded-2xl p-6 shadow-2xl overflow-hidden text-center">
-          {/* Top Notch Decorative line */}
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600" />
-
-          {/* Org & Brand */}
-          <div className="flex items-center justify-between text-left text-xs mb-3 pb-3 border-b border-slate-800">
-            <div>
-              <p className="font-mono text-[10px] text-emerald-400 font-semibold tracking-wider uppercase">
-                {event.organizationName}
-              </p>
-              <p className="text-white font-bold text-sm tracking-tight">{event.name}</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <Badge status={registration.physicalStatus} />
-            </div>
-          </div>
-
-          {/* QR Code Container */}
-          <div className="my-4 flex flex-col items-center justify-center">
-            <div className="p-3 bg-white rounded-xl shadow-lg border border-slate-300">
-              {qrUrl ? (
-                <img
-                  src={qrUrl}
-                  alt="Pass QR Code"
-                  className="w-48 h-48 object-contain"
-                />
-              ) : passError ? (
-                <div className="w-48 h-48 flex flex-col items-center justify-center gap-1 px-3 text-center text-rose-700 text-xs">
-                  <span className="font-semibold">Secure pass unavailable</span>
-                  <span className="text-slate-600">{passError}</span>
-                </div>
-              ) : (
-                <div className="w-48 h-48 flex items-center justify-center text-slate-800 font-mono text-xs">
-                  Issuing secure pass...
-                </div>
-              )}
-            </div>
-            <p className="mt-2 font-mono text-[11px] text-slate-400 tracking-wider">
-              {registration.bookingId}
+        {justBooked && (
+          <div className="flex items-center gap-3 border-y border-line">
+            <Mascot live className="w-20 shrink-0" />
+            <p>
+              <span className="block font-semibold">
+                {registration.status === 'APPROVED' ? "You're booked" : registration.status === 'WAITLISTED' ? "You're on the waitlist" : 'Request sent'}
+              </span>
+              <span className="text-soft">Find this any time in My passes.</span>
             </p>
-            <p className="text-[10px] text-slate-500">Scan at entrance checkpoints</p>
-          </div>
-
-          {/* Participant Info */}
-          <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 text-left space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Participant</span>
-              <span className="text-white font-semibold">{registration.attendeeName}</span>
-            </div>
-
-            {registration.isTeam && (
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">Team</span>
-                <span className="text-emerald-300 font-medium">
-                  {registration.teamName} {registration.isTeamLeader ? '(Leader)' : ''}
-                </span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Ticket Tier</span>
-              <span className="text-slate-200">{registration.ticketName}</span>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">Registration Status</span>
-              <Badge status={registration.status} />
-            </div>
-
-            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-              <div className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                <span>{formatDate(event.date)}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                <span className="truncate max-w-[140px]">{event.venue}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Check-in Activity Status Note */}
-          <div className="mt-3 p-2.5 rounded-lg bg-slate-950 border border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Physical Presence:</span>
-            </span>
-            <span className="font-medium text-slate-200">
-              {registration.physicalStatus === 'CHECKED_IN'
-                ? `Checked in at ${registration.checkedInAt?.slice(11, 16) || 'Venue'}`
-                : registration.physicalStatus === 'CHECKED_OUT'
-                ? `Temporarily checked out`
-                : registration.physicalStatus === 'RE_ENTERED'
-                ? `Re-entry verified`
-                : 'Not Yet Admitted'}
-            </span>
-          </div>
-        </div>
-
-        {/* Certificate Eligibility banner if applicable */}
-        {registration.certificateIssued && onOpenCertificate && (
-          <div className="p-3 bg-emerald-950/40 border border-emerald-800/60 rounded-xl flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <Award className="w-4 h-4 text-emerald-400" />
-              <div>
-                <p className="font-semibold text-emerald-300">Verified E-Certificate Available</p>
-                <p className="text-[10px] text-slate-400">Session attendance requirements verified.</p>
-              </div>
-            </div>
-            <button
-              onClick={onOpenCertificate}
-              className="px-2.5 py-1 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded transition-colors"
-            >
-              View Certificate
-            </button>
           </div>
         )}
 
-        {/* Action Controls */}
-        <div className="flex items-center justify-between pt-2">
-          <button
-            onClick={handlePrint}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-300 hover:text-white bg-slate-800 rounded-lg transition-colors"
-          >
-            <Printer className="w-3.5 h-3.5" /> Print / Save Pass
-          </button>
+        {noCode ? (
+          <div className="p-4 bg-wash rounded-[10px]">
+            <p className="font-semibold">{noCode.title}</p>
+            {noCode.text && <p className="text-soft">{noCode.text}</p>}
+            {registration.status === 'WAITLISTED' && !!registration.waitlistNumber && (
+              <p className="text-soft">You are number {registration.waitlistNumber} on the waitlist.</p>
+            )}
+            {registration.status === 'REJECTED' && registration.rejectionReason && (
+              <p className="text-soft break-words">Reason: {registration.rejectionReason}</p>
+            )}
+          </div>
+        ) : (
+          <div className="text-center">
+            <div className="mx-auto w-full max-w-64 aspect-square flex items-center justify-center">
+              {qrUrl ? (
+                <img src={qrUrl} alt="Pass QR code" className="page-in w-full h-full object-contain" />
+              ) : passError ? (
+                <div className="px-3">
+                  <p className="font-semibold text-bad">Your code isn't ready</p>
+                  <p className="text-[15px]">{passError}</p>
+                </div>
+              ) : (
+                <p className="text-soft">Getting your code…</p>
+              )}
+            </div>
+            <p className="mt-1 font-semibold tabular-nums">{registration.bookingId}</p>
+            <p className="text-soft">Show this code at the door.</p>
+          </div>
+        )}
 
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 text-xs font-medium text-slate-400 hover:text-white"
-          >
-            Close
+        <dl className="divide-y divide-line border-y border-line [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:py-2.5 [&_dt]:text-soft [&_dd]:text-right [&_dd]:min-w-0">
+          <div>
+            <dt>Name</dt>
+            <dd>{registration.attendeeName}</dd>
+          </div>
+          {registration.isTeam && (
+            <div>
+              <dt>Team</dt>
+              <dd>
+                {registration.teamName} {registration.isTeamLeader ? '(leader)' : ''}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Booking ID</dt>
+            <dd>{registration.bookingId}</dd>
+          </div>
+          <div>
+            <dt>Ticket</dt>
+            <dd>{registration.ticketName}</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <Badge status={registration.status} />
+            </dd>
+          </div>
+          <div>
+            <dt>Check-in</dt>
+            <dd>
+              {registration.physicalStatus === 'CHECKED_IN'
+                ? `Checked in at ${registration.checkedInAt?.slice(11, 16) || 'the venue'}`
+                : registration.physicalStatus === 'CHECKED_OUT'
+                ? 'Checked out for now'
+                : registration.physicalStatus === 'RE_ENTERED'
+                ? 'Checked in again'
+                : 'Not yet'}
+            </dd>
+          </div>
+        </dl>
+
+        {registration.certificateIssued && onOpenCertificate && (
+          <button onClick={onOpenCertificate} className="btn btn-primary w-full">
+            <Award className="w-5 h-5" /> Download certificate
           </button>
-        </div>
+        )}
+
+        {!noCode && (
+          <button onClick={handlePrint} className="btn btn-quiet w-full">
+            <Printer className="w-5 h-5" /> Print or save
+          </button>
+        )}
       </div>
     </Modal>
   );

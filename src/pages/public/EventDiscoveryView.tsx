@@ -1,15 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Calendar,
-  Search,
-  Layers,
-  Sparkles,
-  ShieldCheck,
-  CheckCircle2,
-  Users,
-  Award,
-  ArrowRight,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import { EventItem, Registration } from '../../types';
 import { fetchPublicEvents } from '../../services/eventService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
@@ -20,7 +10,9 @@ import { describeCertificateRule } from '../../components/events/CertificateFiel
 import { PaymentModal } from '../../components/registration/PaymentModal';
 import { hasPaymentStep } from '../../services/paymentService';
 import { Modal } from '../../components/common/Modal';
-import { Badge } from '../../components/common/Badge';
+import { EmptyState } from '../../components/common/EmptyState';
+import { Mascot } from '../../components/mascot/Mascot';
+import { dateParts, ownBanner, shortTime } from '../../utils/eventLook';
 import { formatDate } from '../../utils/formatters';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -82,114 +74,73 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
     return matchesQuery && matchesCategory;
   });
 
+  // Soonest first, under a heading for each month.
+  const months = new Map<string, EventItem[]>();
+  for (const e of [...filteredEvents].sort((a, b) => a.date.localeCompare(b.date))) {
+    const month = dateParts(e.date)?.month ?? 'Date to be announced';
+    months.set(month, [...(months.get(month) ?? []), e]);
+  }
+
   return (
-    <div className="space-y-10 pb-16">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-800/80 bg-gradient-to-b from-slate-900/60 via-slate-950 to-slate-950 pt-12 pb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-800/50 text-emerald-400 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Full-Lifecycle Event Operations Platform</span>
-            </div>
+    <div className="page-in w-full max-w-4xl mx-auto px-4 sm:px-6 pb-12">
+      <div className="flex items-center justify-between gap-4 pt-3 sm:pt-6">
+        <h1 className="text-[28px] sm:text-4xl font-semibold tracking-tight">What's on</h1>
+        <Mascot live className="w-28 sm:w-40 shrink-0" />
+      </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
-              An event is not just a booking. <br />
-              <span className="text-emerald-400">It is an operational lifecycle.</span>
-            </h1>
+      <div className="relative mt-1">
+        <Search className="w-5 h-5 text-soft absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="search"
+          aria-label="Search events"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search events or places"
+          className="field pl-10"
+        />
+      </div>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              EasyBook delivers session-aware dynamic attendance tracking, tamper-resistant QR badges, session drop-off figures, and verifiable e-certificates — with <strong>0% commission</strong> for organizers.
-            </p>
-
-            {/* Quick feature highlights */}
-            <div className="flex flex-wrap gap-4 pt-3 text-xs text-slate-400">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>Session-Aware Dynamic Checkpoints</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Verifiable E-Certificates</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-emerald-400" />
-                <span>Team & Individual Workflows</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Catalog Search & Filters */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
-          {/* Search bar */}
-          <div className="relative w-full sm:w-96">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search hackathons, summits, workshops, or venues..."
-              className="w-full pl-9 pr-4 py-2.5 text-xs bg-slate-900 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          {/* Category Filter chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1">
+      {categories.length > 1 && (
+        <div className="mt-2 flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none]">
+          {['ALL', ...categories].map((c) => (
             <button
-              onClick={() => setCategoryFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
-                categoryFilter === 'ALL'
-                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60 font-semibold'
-                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              key={c}
+              onClick={() => setCategoryFilter(c)}
+              aria-pressed={categoryFilter === c}
+              className={`shrink-0 min-h-11 border-b-2 -mb-px transition-colors ${
+                categoryFilter === c ? 'border-brand text-ink font-semibold' : 'border-transparent text-soft hover:text-ink'
               }`}
             >
-              All Events
+              {c === 'ALL' ? 'All' : c}
             </button>
-            {categories.map((c) => (
-              <button
-                key={c}
-                onClick={() => setCategoryFilter(c)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
-                  categoryFilter === c
-                    ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60 font-semibold'
-                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
+      )}
 
-        {/* Events Grid */}
-        {loading ? (
-          <div className="py-20 text-center text-xs text-slate-500">
-            Loading active operational events...
-          </div>
-        ) : loadError ? (
-          <div className="py-20 text-center text-xs text-rose-300">Events could not be loaded. {loadError}</div>
-        ) : filteredEvents.length === 0 ? (
-          <div className="py-20 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl">
-            <Calendar className="w-10 h-10 text-slate-600 mx-auto mb-2" />
-            <h3 className="text-sm font-semibold text-slate-300">No matching events found</h3>
-            <p className="text-xs text-slate-500 mt-1">Try refining your search keyword or category.</p>
-          </div>
+      {loading ? (
+        <EmptyState title="Loading events…" />
+      ) : loadError ? (
+        <div className="py-16 text-center text-bad" role="alert">Events could not be loaded. {loadError}</div>
+      ) : filteredEvents.length === 0 ? (
+        events.length === 0 ? (
+          <EmptyState title="No events yet" description="Check back soon." />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredEvents.map((evt) => (
-              <EventCard
-                key={evt.id}
-                event={evt}
-                onSelect={(selected) => setViewingEvent(selected)}
-                onRegister={(selected) => setRegisteringEvent(selected)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          <EmptyState title="Nothing matches" description="Try another word or category." />
+        )
+      ) : (
+        <div key={categoryFilter} className="page-in">
+          {[...months].map(([month, monthEvents]) => (
+            <section key={month} className="mt-7">
+              <h2 className="text-[15px] font-semibold text-soft">{month}</h2>
+              <ul className="mt-1 divide-y divide-line">
+                {monthEvents.map((evt) => (
+                  <EventCard key={evt.id} event={evt} onSelect={setViewingEvent} onRegister={setRegisteringEvent} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
 
       {/* EVENT DETAIL MODAL */}
       {viewingEvent && (
@@ -197,79 +148,56 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
           isOpen={!!viewingEvent}
           onClose={() => setViewingEvent(null)}
           title={viewingEvent.name}
-          subtitle={`Organized by ${viewingEvent.organizationName}`}
-          maxWidth="2xl"
+          subtitle={`By ${viewingEvent.organizationName}`}
+          maxWidth="lg"
         >
-          <div className="space-y-4 text-xs text-slate-300">
-            <div className="h-48 w-full overflow-hidden rounded-xl border border-slate-800">
-              <img
-                src={viewingEvent.banner}
-                alt={viewingEvent.name}
-                className="w-full h-full object-cover"
-              />
+          {ownBanner(viewingEvent.banner) && (
+            <img src={viewingEvent.banner} alt="" className="mb-4 h-44 w-full object-cover rounded-xl" />
+          )}
+          <p className="leading-relaxed whitespace-pre-line">{viewingEvent.description}</p>
+
+          <dl className="mt-5 divide-y divide-line border-y border-line [&>div]:flex [&>div]:gap-4 [&>div]:py-3 [&_dt]:w-24 [&_dt]:shrink-0 [&_dt]:text-soft [&_dd]:min-w-0">
+            <div>
+              <dt>When</dt>
+              <dd>
+                {formatDate(viewingEvent.date)}
+                <br />
+                {shortTime(viewingEvent.startTime)} to {shortTime(viewingEvent.endTime)}
+              </dd>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge status={viewingEvent.publishedStatus} />
-              <span className="px-2 py-0.5 bg-slate-800 rounded text-slate-200">
-                {viewingEvent.eventMode}
-              </span>
-              <span className="text-emerald-400 font-mono">
-                {viewingEvent.registeredCount} / {viewingEvent.capacity} Spots Filled
-              </span>
+            <div>
+              <dt>Where</dt>
+              <dd>
+                {viewingEvent.venue}
+                {viewingEvent.location && `, ${viewingEvent.location}`}
+                {viewingEvent.eventMode !== 'IN_PERSON' && (viewingEvent.eventMode === 'ONLINE' ? ' (online)' : ' (also online)')}
+              </dd>
             </div>
-
-            <p className="text-slate-300 leading-relaxed">{viewingEvent.description}</p>
-
-            <div className="grid grid-cols-2 gap-3 p-3 bg-slate-950 border border-slate-800 rounded-xl">
-              <div>
-                <span className="text-slate-500 block text-[11px]">Schedule & Time</span>
-                <span className="font-semibold text-white">
-                  {formatDate(viewingEvent.date)} • {viewingEvent.startTime} - {viewingEvent.endTime}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 block text-[11px]">Venue & City</span>
-                <span className="font-semibold text-white">
-                  {viewingEvent.venue}, {viewingEvent.location}
-                </span>
-              </div>
+            <div>
+              <dt>Seats</dt>
+              <dd className="tabular-nums">
+                {viewingEvent.registeredCount} of {viewingEvent.capacity} booked
+              </dd>
             </div>
-
-            {/* Certificate rule */}
             {viewingEvent.certificateSettings?.enabled && (
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
-              <div className="flex items-center gap-2 text-emerald-400 font-semibold">
-                <Award className="w-4 h-4" />
-                <span>Certificate</span>
+              <div>
+                <dt>Certificate</dt>
+                <dd>For people with {describeCertificateRule(viewingEvent.certificateSettings)}</dd>
               </div>
-              <p className="text-[11px] text-slate-400">
-                The organizer issues certificates to people with {describeCertificateRule(viewingEvent.certificateSettings)}.
-              </p>
-            </div>
             )}
+          </dl>
 
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-              <button
-                onClick={() => setViewingEvent(null)}
-                className="px-4 py-2 text-slate-400 hover:text-white"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  const toReg = viewingEvent;
-                  setViewingEvent(null);
-                  setRegisteringEvent(toReg);
-                }}
-                disabled={viewingEvent.publishedStatus !== 'REGISTRATION_OPEN'}
-                className="flex items-center gap-1.5 px-4 py-2 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-xs"
-              >
-                {viewingEvent.publishedStatus === 'REGISTRATION_OPEN' ? 'Register for Event' : 'Registration not open'}
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+          <button
+            onClick={() => {
+              const toReg = viewingEvent;
+              setViewingEvent(null);
+              setRegisteringEvent(toReg);
+            }}
+            disabled={viewingEvent.publishedStatus !== 'REGISTRATION_OPEN'}
+            className="btn btn-primary w-full mt-5"
+          >
+            {viewingEvent.publishedStatus === 'REGISTRATION_OPEN' ? 'Book a seat' : 'Registration not open'}
+          </button>
         </Modal>
       )}
 
@@ -300,6 +228,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
       {/* DIGITAL PASS MODAL (Shown immediately upon registration) */}
       {issuedPass && !hasPaymentStep(issuedPass.reg) && (
         <DigitalPassModal
+          justBooked
           isOpen={!!issuedPass}
           onClose={() => setIssuedPass(null)}
           registration={issuedPass.reg}
