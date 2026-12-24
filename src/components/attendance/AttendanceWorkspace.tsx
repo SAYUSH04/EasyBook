@@ -41,6 +41,7 @@ import {
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { fetchRegistrationsForEvent } from '../../services/bookingService';
 import { useAuth } from '../../context/AuthContext';
+import { CameraScanner } from './CameraScanner';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
 import { formatTime, formatDateTime } from '../../utils/formatters';
@@ -48,10 +49,18 @@ import { formatTime, formatDateTime } from '../../utils/formatters';
 interface AttendanceWorkspaceProps {
   event: EventItem;
   onRefreshEvent?: () => void;
+  /** Set for assigned staff. Leave out for the event's organizer and admins, who can do everything. */
+  staffPermissions?: string[];
 }
 
-export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event, onRefreshEvent }) => {
+export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event, onRefreshEvent, staffPermissions }) => {
   const { currentUser } = useAuth();
+
+  // These mirror firestore.rules, so staff only see buttons that will work for them.
+  const fullAccess = !staffPermissions || staffPermissions.includes('FULL_ACCESS');
+  const canManageSessions =
+    fullAccess || staffPermissions.some((p) => ['MANUAL_ATTENDANCE', 'MASS_ATTENDANCE', 'SESSION_ATTENDANCE'].includes(p));
+  const canMassMark = fullAccess || staffPermissions.includes('MASS_ATTENDANCE');
 
   // State
   const [blocks, setBlocks] = useState<AttendanceBlock[]>([]);
@@ -60,6 +69,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
   const [auditLogs, setAuditLogs] = useState<AttendanceAuditLog[]>([]);
   const [dropOff, setDropOff] = useState<DropOffAnalysis | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>('');
 
   // Active Sub-tab in Attendance Workspace
   const [subTab, setSubTab] = useState<'live' | 'matrix' | 'blocks' | 'audit'>('live');
@@ -88,6 +98,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [blks, recs, regs, logs] = await Promise.all([
         fetchBlocksForEvent(event.id),
@@ -107,6 +118,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       setDropOff(dropAnalysis);
     } catch (e) {
       console.error(e);
+      setLoadError(describeFirestoreError(e));
     } finally {
       setLoading(false);
     }
@@ -137,9 +149,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
     setIsScanning(false);
     setScanInput('');
 
-    // Refresh records
-    await loadData();
-    if (onRefreshEvent) onRefreshEvent();
+    // Refresh in the background, so the next person can be scanned straight away.
+    void loadData().then(() => onRefreshEvent?.());
   };
 
   // Block management
@@ -238,6 +249,11 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div role="alert" className="p-3 bg-rose-950/40 border border-rose-800/60 rounded-lg text-rose-300 text-xs">
+          Attendance could not be loaded. {loadError}
+        </div>
+      )}
       {/* Top Banner: Active Session Block Controller & Quick Stats */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
@@ -252,13 +268,15 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowAddBlockModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              New Block
-            </button>
+            {canManageSessions && (
+              <button
+                onClick={() => setShowAddBlockModal(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                New Block
+              </button>
+            )}
             <button
               onClick={loadData}
               className="p-1.5 text-slate-400 hover:text-white bg-slate-800 border border-slate-700 rounded-lg"
@@ -322,8 +340,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2 overflow-x-auto">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => setSubTab('live')}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
@@ -360,20 +378,22 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
             Attendance Blocks ({blocks.length})
           </button>
 
-          <button
-            onClick={() => setSubTab('audit')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
-              subTab === 'audit'
-                ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Audit Trail ({auditLogs.length})
-          </button>
+          {fullAccess && (
+            <button
+              onClick={() => setSubTab('audit')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+                subTab === 'audit'
+                  ? 'bg-slate-800 text-emerald-400 border border-slate-700'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Audit Trail ({auditLogs.length})
+            </button>
+          )}
         </div>
 
-        {subTab === 'matrix' && activeBlock && (
+        {subTab === 'matrix' && activeBlock && canMassMark && (
           <button
             onClick={() => setShowMassModal(true)}
             className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-lg hover:bg-amber-900/50"
@@ -395,7 +415,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 Live QR Badge Scanner
               </h3>
               <p className="text-[11px] text-slate-400 mb-4">
-                Scan pass badges with a handheld scanner, or type a booking ID. Automatic session block tagging & duplicate detection.
+                Scan passes with this device's camera or a handheld scanner, or type a booking ID.
               </p>
 
               {/* Mode Selector (Auto / Check-out / Re-entry) */}
@@ -431,6 +451,69 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   <RefreshCw className="w-3.5 h-3.5" /> Re-Entry
                 </button>
               </div>
+
+              <CameraScanner onScan={handleExecuteScan} />
+
+              {/* Scan Feedback Box: Duplicate Detection / Success */}
+              {lastScanResult && (
+                <div
+                  role="status"
+                  className={`mb-4 p-4 rounded-xl border ${
+                    lastScanResult.isDuplicate
+                      ? 'bg-amber-950/40 border-amber-500/80 text-amber-200'
+                      : lastScanResult.success
+                      ? 'bg-emerald-950/40 border-emerald-500/80 text-emerald-200'
+                      : 'bg-rose-950/40 border-rose-500/80 text-rose-200'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {lastScanResult.isDuplicate ? (
+                      <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    ) : lastScanResult.success ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    ) : (
+                      <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                    )}
+
+                    <div className="flex-1 text-xs">
+                      <p className="font-semibold text-sm">
+                        {lastScanResult.isDuplicate
+                          ? 'SUSPICIOUS / DUPLICATE SCAN DETECTED'
+                          : lastScanResult.success
+                          ? 'VERIFICATION SUCCESSFUL'
+                          : 'VALIDATION ERROR'}
+                      </p>
+                      <p className="mt-1">{lastScanResult.message}</p>
+
+                      {/* Duplicate details */}
+                      {lastScanResult.duplicateScanDetails && (
+                        <div className="mt-2.5 p-2 bg-slate-950/80 border border-amber-600/40 rounded text-[11px] space-y-0.5">
+                          <p className="text-slate-300 font-medium">Prior Scan Record:</p>
+                          <p className="text-slate-400">
+                            Timestamp: {formatDateTime(lastScanResult.duplicateScanDetails.scannedAt)}
+                          </p>
+                          <p className="text-slate-400">
+                            Scanner Staff: {lastScanResult.duplicateScanDetails.scannerName}
+                          </p>
+                          <p className="text-slate-400">
+                            Block: {lastScanResult.duplicateScanDetails.blockTitle}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Participant Details Card */}
+                      {lastScanResult.registration && (
+                        <div className="mt-2.5 pt-2 border-t border-current/20 flex items-center justify-between text-[11px]">
+                          <span>
+                            {lastScanResult.registration.attendeeName} • {lastScanResult.registration.ticketName}
+                          </span>
+                          <Badge status={lastScanResult.registration.physicalStatus} />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Input box */}
               <div className="flex gap-2">
@@ -469,66 +552,6 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 </div>
               </div>
             </div>
-
-            {/* Scan Feedback Box: Duplicate Detection / Success */}
-            {lastScanResult && (
-              <div
-                className={`p-4 rounded-xl border ${
-                  lastScanResult.isDuplicate
-                    ? 'bg-amber-950/40 border-amber-500/80 text-amber-200'
-                    : lastScanResult.success
-                    ? 'bg-emerald-950/40 border-emerald-500/80 text-emerald-200'
-                    : 'bg-rose-950/40 border-rose-500/80 text-rose-200'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  {lastScanResult.isDuplicate ? (
-                    <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                  ) : lastScanResult.success ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  ) : (
-                    <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-                  )}
-
-                  <div className="flex-1 text-xs">
-                    <p className="font-semibold text-sm">
-                      {lastScanResult.isDuplicate
-                        ? 'SUSPICIOUS / DUPLICATE SCAN DETECTED'
-                        : lastScanResult.success
-                        ? 'VERIFICATION SUCCESSFUL'
-                        : 'VALIDATION ERROR'}
-                    </p>
-                    <p className="mt-1">{lastScanResult.message}</p>
-
-                    {/* Duplicate details */}
-                    {lastScanResult.duplicateScanDetails && (
-                      <div className="mt-2.5 p-2 bg-slate-950/80 border border-amber-600/40 rounded text-[11px] space-y-0.5">
-                        <p className="text-slate-300 font-medium">Prior Scan Record:</p>
-                        <p className="text-slate-400">
-                          Timestamp: {formatDateTime(lastScanResult.duplicateScanDetails.scannedAt)}
-                        </p>
-                        <p className="text-slate-400">
-                          Scanner Staff: {lastScanResult.duplicateScanDetails.scannerName}
-                        </p>
-                        <p className="text-slate-400">
-                          Block: {lastScanResult.duplicateScanDetails.blockTitle}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Participant Details Card */}
-                    {lastScanResult.registration && (
-                      <div className="mt-2.5 pt-2 border-t border-current/20 flex items-center justify-between text-[11px]">
-                        <span>
-                          {lastScanResult.registration.attendeeName} • {lastScanResult.registration.ticketName}
-                        </span>
-                        <Badge status={lastScanResult.registration.physicalStatus} />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Right Column: Attendance Drop-Off Intelligence & Recent Scans */}
@@ -589,27 +612,29 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
             )}
 
             {/* Recent Scans feed */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-              <h3 className="text-xs font-semibold text-white mb-2">Recent Scans & Activity</h3>
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {auditLogs.slice(0, 6).map((log) => (
-                  <div
-                    key={log.id}
-                    className="p-2 bg-slate-950 border border-slate-800 rounded-lg text-[11px] flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="text-slate-200 font-medium">{log.attendeeName || log.reason}</p>
-                      <p className="text-[10px] text-slate-500">
-                        {log.actionType} • by {log.actorName} ({log.source})
-                      </p>
+            {fullAccess && (
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h3 className="text-xs font-semibold text-white mb-2">Recent Scans & Activity</h3>
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {auditLogs.slice(0, 6).map((log) => (
+                    <div
+                      key={log.id}
+                      className="p-2 bg-slate-950 border border-slate-800 rounded-lg text-[11px] flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="text-slate-200 font-medium">{log.attendeeName || log.reason}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {log.actionType} • by {log.actorName} ({log.source})
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                        {formatTime(log.timestamp.slice(11, 16))}
+                      </span>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                      {formatTime(log.timestamp.slice(11, 16))}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
@@ -736,12 +761,14 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 Activate blocks to direct incoming scans into the corresponding session checkpoint.
               </p>
             </div>
-            <button
-              onClick={() => setShowAddBlockModal(true)}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded hover:bg-emerald-900/50"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Block
-            </button>
+            {canManageSessions && (
+              <button
+                onClick={() => setShowAddBlockModal(true)}
+                className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded hover:bg-emerald-900/50"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Block
+              </button>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -777,7 +804,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {!b.isActive && (
+                  {canManageSessions && !b.isActive && (
                     <button
                       onClick={() => handleActivateBlock(b.id)}
                       className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-400 bg-emerald-950/60 border border-emerald-700/60 rounded hover:bg-emerald-900/60"
@@ -785,7 +812,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                       <Play className="w-3 h-3" /> Set Active
                     </button>
                   )}
-                  {b.isActive && (
+                  {canManageSessions && b.isActive && (
                     <button
                       onClick={() => handleCloseBlock(b.id)}
                       className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded"
@@ -801,13 +828,13 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       )}
 
       {/* TAB 4: AUDIT TRAIL LOGS */}
-      {subTab === 'audit' && (
+      {subTab === 'audit' && fullAccess && (
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
             <div>
               <h3 className="text-xs font-semibold text-white">Immutable Operations Audit Trail</h3>
               <p className="text-[11px] text-slate-400">
-                Every scan, manual override, block toggle, and cert action is cryptographically logged.
+                Every scan, manual change, session switch and certificate action is recorded here.
               </p>
             </div>
             <span className="text-xs font-mono text-slate-400">{auditLogs.length} Records</span>
@@ -932,17 +959,19 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
               >
                 Mark Filtered Present
               </button>
-              <button
-                type="button"
-                onClick={() => setMassAction('UNMARK')}
-                className={`p-2 rounded border text-center ${
-                  massAction === 'UNMARK'
-                    ? 'bg-rose-950/60 border-rose-600 text-rose-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
-                }`}
-              >
-                Unmark Filtered
-              </button>
+              {fullAccess && (
+                <button
+                  type="button"
+                  onClick={() => setMassAction('UNMARK')}
+                  className={`p-2 rounded border text-center ${
+                    massAction === 'UNMARK'
+                      ? 'bg-rose-950/60 border-rose-600 text-rose-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  Unmark Filtered
+                </button>
+              )}
             </div>
           </div>
 

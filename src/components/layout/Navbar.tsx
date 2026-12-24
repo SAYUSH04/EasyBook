@@ -11,6 +11,7 @@ import {
   UserCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { fetchCheckInAssignments } from '../../services/staffService';
 
 interface NavbarProps {
   openCreateModal?: () => void;
@@ -33,6 +34,21 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isOrganizer = currentUser?.role === 'ORGANIZER' || currentUser?.role === 'ADMIN';
+
+  // Volunteers get a Check-in link once an organizer has assigned them to an event.
+  const [isStaff, setIsStaff] = useState(false);
+  const userId = currentUser?.id;
+  useEffect(() => {
+    setIsStaff(false);
+    if (!userId) return;
+    let cancelled = false;
+    fetchCheckInAssignments(userId)
+      .then((assignments) => !cancelled && setIsStaff(assignments.length > 0))
+      .catch((err) => console.error('Could not load staff assignments:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // Close the account menu on outside click.
   useEffect(() => {
@@ -83,6 +99,12 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
                 <NavLink to="/passes" className={desktopLink}>
                   <QrCode className="w-3.5 h-3.5" />
                   My Passes & QR
+                </NavLink>
+              )}
+              {isStaff && (
+                <NavLink to="/check-in" className={desktopLink}>
+                  <QrCode className="w-3.5 h-3.5 text-emerald-400" />
+                  Check-in
                 </NavLink>
               )}
               {isOrganizer && (
@@ -178,6 +200,7 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
       <div className="flex md:hidden border-t border-slate-800/80 px-2 py-1.5 justify-around bg-slate-950">
         <NavLink to="/events" className={mobileLink}>Explore</NavLink>
         {currentUser && <NavLink to="/passes" className={mobileLink}>My Passes</NavLink>}
+        {isStaff && <NavLink to="/check-in" className={mobileLink}>Check-in</NavLink>}
         {isOrganizer && <NavLink to="/organizer" className={mobileLink}>Workspace</NavLink>}
         <NavLink to="/verify" className={mobileLink}>Verify</NavLink>
       </div>

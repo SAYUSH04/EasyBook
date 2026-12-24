@@ -16,6 +16,7 @@ import { describeFirestoreError } from '../../services/firestoreUtils';
 import { EventCard } from '../../components/events/EventCard';
 import { RegistrationModal } from '../../components/registration/RegistrationModal';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
+import { describeCertificateRule } from '../../components/events/CertificateFields';
 import { PaymentModal } from '../../components/registration/PaymentModal';
 import { hasPaymentStep } from '../../services/paymentService';
 import { Modal } from '../../components/common/Modal';
@@ -98,7 +99,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              EasyBook delivers session-aware dynamic attendance tracking, tamper-resistant QR badges, real drop-off retention intelligence, and verifiable e-certificates — with <strong>0% commission</strong> for organizers.
+              EasyBook delivers session-aware dynamic attendance tracking, tamper-resistant QR badges, session drop-off figures, and verifiable e-certificates — with <strong>0% commission</strong> for organizers.
             </p>
 
             {/* Quick feature highlights */}
@@ -235,16 +236,18 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
               </div>
             </div>
 
-            {/* Attendance & Certificate Rules overview */}
+            {/* Certificate rule */}
+            {viewingEvent.certificateSettings?.enabled && (
             <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
               <div className="flex items-center gap-2 text-emerald-400 font-semibold">
                 <Award className="w-4 h-4" />
-                <span>Certificate & Session Attendance Policy</span>
+                <span>Certificate</span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Requires session verification across active blocks. Verifiable e-certificate automatically generated upon meeting completion threshold.
+                The organizer issues certificates to people with {describeCertificateRule(viewingEvent.certificateSettings)}.
               </p>
             </div>
+            )}
 
             <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
               <button

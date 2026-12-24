@@ -346,6 +346,9 @@ service cloud.firestore {
     }
 
     match /attendanceRecords/{recordId} {
+      // A scan first checks that no record exists yet. A missing document has no
+      // event to check access against, and a null reveals nothing.
+      allow get: if signedIn() && resource == null;
       allow read: if (signedIn() && resource.data.get('attendeeId', null) == uid())
         || canMarkAttendance(resource.data.eventId);
       allow create: if canMarkAttendance(request.resource.data.eventId)

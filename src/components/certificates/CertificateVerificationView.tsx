@@ -113,7 +113,7 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-white">Public Certificate Verification</h1>
         <p className="mt-1 text-xs text-slate-400 max-w-md mx-auto">
-          Verify authentic EasyBook credentials against tamper-resistant attendance records.
+          Check that a certificate was issued through EasyBook and has not been revoked.
         </p>
       </div>
 

@@ -13,7 +13,7 @@ export const Footer: React.FC = () => {
             <div>
               <p className="font-semibold text-slate-200">EasyBook Operations Engine</p>
               <p className="text-[11px] text-slate-500">
-                Session-Aware Dynamic Attendance • Verifiable E-Certificates • Real-Time Operations
+                Session Attendance • QR Passes • Verifiable E-Certificates
               </p>
             </div>
           </div>
@@ -25,7 +25,7 @@ export const Footer: React.FC = () => {
             </div>
             <div className="flex items-center gap-1.5 text-slate-400">
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Tamper-Resistant Audit Trail</span>
+              <span>Signed QR Passes</span>
             </div>
             <div className="flex items-center gap-1.5 text-slate-400">
               <Layers className="w-3.5 h-3.5 text-emerald-400" />
@@ -36,7 +36,6 @@ export const Footer: React.FC = () => {
 
         <div className="mt-6 pt-4 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-600">
           <p>© 2026 EasyBook Platform by Sayush. Built for production event operations.</p>
-          <p className="mt-1 sm:mt-0 font-mono">Status: Operational • Version 2.4.0</p>
         </div>
       </div>
     </footer>

@@ -68,6 +68,12 @@ export async function assignStaffMember(
   return newStaff;
 }
 
+/** Events where the user has been given check-in duties. */
+export async function fetchCheckInAssignments(userId: string): Promise<EventStaff[]> {
+  const assignments = await fetchWhere<EventStaff>(STAFF_COLLECTION, 'userId', userId);
+  return assignments.filter((s) => s.permissions.some((p) => p === 'CHECK_IN' || p === 'FULL_ACCESS'));
+}
+
 export async function removeStaffMember(staffId: string): Promise<void> {
   await deleteDoc(doc(db, STAFF_COLLECTION, staffId));
 }
