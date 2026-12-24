@@ -10,6 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:rules": "firebase emulators:exec --only firestore --project easybook-rules-test \"node --test tests/firestore.rules.test.mjs\"",
+    "launch": "node scripts/launch.mjs",
+    "test:launch": "node --test tests/launch.test.mjs",
     "test:booking": "firebase emulators:exec --only firestore --project easybook-rules-test \"npm --prefix functions run test:emulator\"",
     "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions"
   },
