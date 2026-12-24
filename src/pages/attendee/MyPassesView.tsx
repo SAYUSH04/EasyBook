@@ -1,16 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  QrCode,
-  Calendar,
-  MapPin,
-  Users,
-  Award,
-  Download,
-  ExternalLink,
-  ShieldCheck,
-  Clock,
-  Sparkles,
-} from 'lucide-react';
+import { Award, QrCode } from 'lucide-react';
 import { Registration, EventItem, CertificateRecord } from '../../types';
 import { fetchRegistrationsForUser } from '../../services/bookingService';
 import { getEventById } from '../../services/eventService';
@@ -20,7 +9,8 @@ import { generateCertificatePDF } from '../../utils/certificatePdf';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
 import { Badge } from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
-import { formatDate } from '../../utils/formatters';
+import { EmptyState } from '../../components/common/EmptyState';
+import { dateParts, ticketPaper } from '../../utils/ticketLook';
 import confetti from 'canvas-confetti';
 
 export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExploreEvents }) => {
@@ -75,111 +65,76 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
   };
 
   return (
-    <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-            <QrCode className="w-5 h-5 text-emerald-400" />
-            My Event Passes & Credentials
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Access your entry QR passes, track session attendance checkpoints, and download verifiable certificates.
-          </p>
-        </div>
+    <div className="w-full max-w-3xl mx-auto pt-6 pb-12 px-4 sm:px-6">
+      <h1 className="text-4xl sm:text-5xl font-extrabold leading-none">My passes</h1>
 
-        <button
-          onClick={onExploreEvents}
-          className="px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors"
-        >
-          Explore More Events
-        </button>
-      </div>
-
-      {/* Registrations List */}
       {loading ? (
-        <div className="py-16 text-center text-xs text-slate-500">
-          Loading your active passes and credentials...
-        </div>
+        <EmptyState pose="sleep" title="Loading your passes…" />
       ) : loadError ? (
-        <div className="py-16 text-center text-xs text-rose-300">Your passes could not be loaded. {loadError}</div>
+        <div className="py-16 text-center text-bad" role="alert">Your passes could not be loaded. {loadError}</div>
       ) : registrations.length === 0 ? (
-        <div className="py-16 text-center bg-slate-900 border border-dashed border-slate-800 rounded-xl my-6">
-          <QrCode className="w-10 h-10 text-slate-600 mx-auto mb-2" />
-          <h3 className="text-sm font-semibold text-slate-300">No Passes Registered Yet</h3>
-          <p className="text-xs text-slate-500 mt-1">Explore our catalog to register for upcoming events.</p>
-          <button
-            onClick={onExploreEvents}
-            className="mt-4 px-4 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg"
-          >
-            Find Events
-          </button>
-        </div>
+        <EmptyState
+          title="No passes yet"
+          description="Book a seat and your pass will be here."
+          actionLabel="Find an event"
+          onAction={onExploreEvents}
+        />
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="mt-5 space-y-5">
           {registrations.map((reg) => {
             const evt = eventsMap[reg.eventId];
             const issuedCert = certs.find((c) => c.registrationId === reg.id && c.status === 'VALID');
+            const paper = evt ? ticketPaper(evt.id) : 'bg-tint';
+            const when = dateParts(evt?.date);
 
             return (
-              <div
-                key={reg.id}
-                className="bg-slate-900 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-              >
-                {/* Event info */}
-                <div className="flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge status={reg.status} />
-                    <Badge status={reg.physicalStatus} />
-                    <span className="font-mono text-[10px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                      {reg.bookingId}
-                    </span>
-                    {reg.isTeam && (
-                      <span className="text-[11px] text-emerald-300 font-medium bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/50 flex items-center gap-1">
-                        <Users className="w-3 h-3" /> Team: {reg.teamName}
-                      </span>
+              <article key={reg.id}>
+                <div className={`ticket-top ${paper} p-5 flex gap-4`}>
+                  {when && (
+                    <p className="shrink-0 w-14 text-center font-display font-bold leading-none">
+                      <span className="block text-base">{when.month}</span>
+                      <span className="block text-[42px] font-extrabold leading-[0.95] tabular-nums">{when.day}</span>
+                      <span className="block text-base">{when.weekday}</span>
+                    </p>
+                  )}
+                  <div className="min-w-0">
+                    <h2 className="text-2xl font-extrabold leading-[1.1] break-words">
+                      {evt?.name || 'Event no longer available'}
+                    </h2>
+                    {evt && (
+                      <p className="mt-1.5 font-medium">
+                        {evt.startTime}, {evt.venue}
+                      </p>
                     )}
-                  </div>
-
-                  <h3 className="text-base font-semibold text-white">
-                    {evt?.name || 'Event no longer available'}
-                  </h3>
-
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                      {formatDate(evt?.date)}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                      {evt?.venue || '—'}
-                    </span>
-                    <span className="text-slate-300 font-medium">Ticket: {reg.ticketName}</span>
+                    <p className="mt-0.5">
+                      {reg.ticketName}
+                      {reg.isTeam && `, team ${reg.teamName}`}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <Badge status={reg.status} />
+                      {reg.physicalStatus !== 'NOT_CHECKED_IN' && <Badge status={reg.physicalStatus} />}
+                      <span className="text-sm tabular-nums">{reg.bookingId}</span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Right Actions: Show QR Pass & Certificate */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
+                <div className={`ticket-stub ${paper} px-5 py-4 flex flex-col sm:flex-row gap-2.5`}>
                   <button
                     onClick={() => setActivePass({ reg, event: evt })}
                     disabled={!evt}
-                    className="disabled:opacity-40 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
+                    className="btn btn-primary flex-1"
                   >
-                    <QrCode className="w-3.5 h-3.5 text-emerald-400" />
-                    Open Digital Pass
+                    <QrCode className="w-5 h-5" />
+                    Show pass
                   </button>
-
                   {issuedCert && (
-                    <button
-                      onClick={() => handleDownloadCert(issuedCert)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors shadow-xs"
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      Download E-Certificate
+                    <button onClick={() => handleDownloadCert(issuedCert)} className="btn btn-quiet flex-1">
+                      <Award className="w-5 h-5" />
+                      Get certificate
                     </button>
                   )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

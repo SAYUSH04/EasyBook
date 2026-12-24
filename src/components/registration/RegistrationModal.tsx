@@ -138,9 +138,9 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       subtitle="Commission-Free Ticket & Pass Issuance"
       maxWidth="xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-5 text-xs text-slate-200">
+      <form onSubmit={handleSubmit} className="space-y-5 text-sm text-ink">
         {errorMsg && (
-          <div className="p-3 bg-rose-950/40 border border-rose-800/60 rounded-lg text-rose-300 flex items-center gap-2">
+          <div className="p-3 bg-bad-soft border border-bad-line rounded-xl text-bad flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -148,13 +148,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
         {/* 1. Ticket Selection */}
         <div>
-          <label className="block text-xs font-semibold text-white mb-2">Select Ticket Tier</label>
+          <label className="block text-sm font-semibold text-ink mb-2">Select Ticket Tier</label>
           {loadingTickets ? (
-            <div className="p-4 text-center text-slate-500 bg-slate-950 rounded-lg">
+            <div className="p-4 text-center text-soft bg-wash rounded-xl">
               Loading available ticket tiers...
             </div>
           ) : tickets.length === 0 ? (
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-400">
+            <div className="p-3 bg-wash border border-line rounded-xl text-soft">
               This event has no tickets yet.
             </div>
           ) : (
@@ -162,10 +162,10 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
               {tickets.map((t) => (
                 <label
                   key={t.id}
-                  className={`flex items-start justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
+                  className={`flex items-start justify-between p-3 rounded-xl border cursor-pointer transition-colors ${
                     selectedTicketId === t.id
-                      ? 'bg-emerald-950/40 border-emerald-500/70 text-white'
-                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                      ? 'bg-brand-soft border-brand-line text-ink'
+                      : 'bg-wash border-line hover:border-line'
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -174,17 +174,17 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                       name="ticketTier"
                       checked={selectedTicketId === t.id}
                       onChange={() => setSelectedTicketId(t.id)}
-                      className="mt-0.5 accent-emerald-500"
+                      className="mt-0.5 accent-brand"
                     />
                     <div>
-                      <p className="font-semibold text-white text-xs">{t.name}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">{t.description}</p>
+                      <p className="font-semibold text-ink text-sm">{t.name}</p>
+                      <p className="text-[13px] text-soft mt-0.5">{t.description}</p>
                       {t.perks && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
                           {t.perks.map((p, i) => (
                             <span
                               key={i}
-                              className="px-1.5 py-0.5 bg-slate-800 text-[10px] text-slate-300 rounded"
+                              className="px-1.5 py-0.5 bg-tint text-[13px] text-ink rounded"
                             >
                               ✓ {p}
                             </span>
@@ -194,10 +194,10 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     </div>
                   </div>
                   <div className="text-right shrink-0 pl-3">
-                    <span className="font-mono font-bold text-sm text-emerald-400">
+                    <span className="font-mono font-bold text-sm text-brand">
                       {formatCurrency(t.price)}
                     </span>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[13px] text-soft">
                       {t.soldCount < t.capacity
                         ? `${t.capacity - t.soldCount} left`
                         : event.waitlistEnabled
@@ -213,20 +213,20 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
         {/* 2. Team Information if isTeamEvent */}
         {event.isTeamEvent && (
-          <div className="p-4 bg-slate-950/80 border border-slate-800 rounded-xl space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div className="p-4 bg-wash border border-line rounded-xl space-y-3">
+            <div className="flex items-center justify-between border-b border-line pb-2">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-emerald-400" />
-                <h4 className="font-semibold text-white text-xs">Team Registration Details</h4>
+                <Users className="w-4 h-4 text-brand" />
+                <h4 className="font-semibold text-ink text-sm">Team Registration Details</h4>
               </div>
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[13px] text-soft">
                 Size: {event.minTeamSize || 2} to {event.maxTeamSize || 4} members
               </span>
             </div>
 
             <div>
-              <label className="block text-slate-300 mb-1">
-                Team Name <span className="text-emerald-400">*</span>
+              <label className="block text-ink mb-1">
+                Team Name <span className="text-brand">*</span>
               </label>
               <input
                 type="text"
@@ -234,18 +234,18 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
                 placeholder="e.g. CyberKnights"
-                className="w-full px-3 py-2 text-xs bg-slate-900 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 text-sm bg-white border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
               />
             </div>
 
             <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <div className="flex items-center justify-between text-[13px] text-soft">
                 <span>Team Members</span>
                 {(!event.maxTeamSize || teamMembers.length < event.maxTeamSize) && (
                   <button
                     type="button"
                     onClick={addTeamMember}
-                    className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
+                    className="flex items-center gap-1 text-brand hover:text-brand"
                   >
                     <Plus className="w-3 h-3" /> Add Member
                   </button>
@@ -254,14 +254,14 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
               {teamMembers.map((m, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono text-slate-500 w-4">{idx + 1}.</span>
+                  <span className="text-[13px] font-mono text-soft w-4">{idx + 1}.</span>
                   <input
                     type="text"
                     required
                     placeholder="Member Name"
                     value={m.name}
                     onChange={(e) => updateMember(idx, 'name', e.target.value)}
-                    className="flex-1 px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-800 rounded text-white"
+                    className="flex-1 px-2.5 py-1.5 text-sm bg-white border border-line rounded text-ink"
                   />
                   <input
                     type="email"
@@ -269,13 +269,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     placeholder="Email"
                     value={m.email}
                     onChange={(e) => updateMember(idx, 'email', e.target.value)}
-                    className="flex-1 px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-800 rounded text-white"
+                    className="flex-1 px-2.5 py-1.5 text-sm bg-white border border-line rounded text-ink"
                   />
                   {teamMembers.length > (event.minTeamSize || 1) && (
                     <button
                       type="button"
                       onClick={() => removeTeamMember(idx)}
-                      className="p-1 text-slate-500 hover:text-rose-400"
+                      className="p-1 text-soft hover:text-bad"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -288,60 +288,60 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
         {/* 3. Primary Contact / Lead Details */}
         <div className="space-y-3">
-          <h4 className="font-semibold text-white text-xs border-b border-slate-800 pb-1">
+          <h4 className="font-semibold text-ink text-sm border-b border-line pb-1">
             {event.isTeamEvent ? 'Team Leader / Primary Contact' : 'Participant Details'}
           </h4>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1">Full Name *</label>
+              <label className="block text-ink mb-1">Full Name *</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1">Email Address *</label>
+              <label className="block text-ink mb-1">Email Address *</label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1">Phone *</label>
+              <label className="block text-ink mb-1">Phone *</label>
               <input
                 type="tel"
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1">Department</label>
+              <label className="block text-ink mb-1">Department</label>
               <input
                 type="text"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1">College / Organization</label>
+              <label className="block text-ink mb-1">College / Organization</label>
               <input
                 type="text"
                 value={college}
                 onChange={(e) => setCollege(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
           </div>
@@ -350,13 +350,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         {/* 4. Custom Form Fields (configured by organizer) */}
         {event.customFormFields && event.customFormFields.length > 0 && (
           <div className="space-y-3 pt-2">
-            <h4 className="font-semibold text-white text-xs border-b border-slate-800 pb-1">
+            <h4 className="font-semibold text-ink text-sm border-b border-line pb-1">
               Event Specific Information
             </h4>
             {event.customFormFields.map((field) => (
               <div key={field.id}>
-                <label className="block text-slate-300 mb-1">
-                  {field.label} {field.required && <span className="text-emerald-400">*</span>}
+                <label className="block text-ink mb-1">
+                  {field.label} {field.required && <span className="text-brand">*</span>}
                 </label>
 
                 {field.type === 'select' ? (
@@ -366,7 +366,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     onChange={(e) =>
                       setCustomAnswers({ ...customAnswers, [field.id]: e.target.value })
                     }
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                    className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
                   >
                     <option value="">Select option</option>
                     {field.options?.map((opt, i) => (
@@ -383,9 +383,9 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                       onChange={(e) =>
                         setCustomAnswers({ ...customAnswers, [field.id]: e.target.checked })
                       }
-                      className="rounded accent-emerald-500"
+                      className="rounded accent-brand"
                     />
-                    <span className="text-slate-300">Yes, check to confirm requirement</span>
+                    <span className="text-ink">Yes, check to confirm requirement</span>
                   </label>
                 ) : (
                   <input
@@ -396,7 +396,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     onChange={(e) =>
                       setCustomAnswers({ ...customAnswers, [field.id]: e.target.value })
                     }
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                    className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
                   />
                 )}
               </div>
@@ -405,20 +405,20 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         )}
 
         {/* Bottom Banner note on Approval / Commission */}
-        <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-between text-slate-400 text-[11px]">
+        <div className="p-3 bg-white border border-line rounded-xl flex items-center justify-between text-soft text-[13px]">
           <div>
-            <p className="text-slate-200 font-medium">
+            <p className="text-ink font-medium">
               {event.approvalRequired
                 ? 'Organizer Approval Required'
                 : 'Instant Pass Issuance'}
             </p>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[13px] text-soft">
               {event.approvalRequired
                 ? 'Your registration will be submitted for organizer review.'
                 : 'Digital Pass and QR code will be generated immediately.'}
             </p>
           </div>
-          <span className="font-mono font-bold text-emerald-400 text-sm">
+          <span className="font-mono font-bold text-brand text-sm">
             Total: {formatCurrency(selectedTicket?.price || 0)}
           </span>
         </div>
@@ -428,14 +428,14 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-white bg-slate-800 rounded-lg"
+            className="px-4 py-2 text-sm font-medium text-soft hover:text-ink bg-tint rounded-xl"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || !selectedTicket}
-            className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
+            className="flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-50 rounded-xl transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {submitting ? 'Processing Registration...' : 'Complete Registration'}

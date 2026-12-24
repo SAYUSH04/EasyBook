@@ -239,14 +239,14 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
   return (
     <div className="space-y-6">
       {/* Top Banner: Active Session Block Controller & Quick Stats */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="bg-white border border-line rounded-xl p-5">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-line">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <h2 className="text-base font-semibold text-white">Live Attendance Operations Engine</h2>
+              <span className="w-2.5 h-2.5 rounded-full bg-brand animate-pulse" />
+              <h2 className="text-base font-semibold text-ink">Live Attendance Operations Engine</h2>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-sm text-soft mt-0.5">
               Session-aware attendance tracks real block-level retention, duplicate scans, and re-entry.
             </p>
           </div>
@@ -254,14 +254,14 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowAddBlockModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-brand bg-brand-soft border border-brand-line rounded-xl hover:bg-brand-soft"
             >
               <Plus className="w-3.5 h-3.5" />
               New Block
             </button>
             <button
               onClick={loadData}
-              className="p-1.5 text-slate-400 hover:text-white bg-slate-800 border border-slate-700 rounded-lg"
+              className="p-1.5 text-soft hover:text-ink bg-tint border border-line rounded-xl"
               title="Refresh attendance records"
             >
               <RefreshCw className="w-4 h-4" />
@@ -271,50 +271,50 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
         {/* Active Block Status bar */}
         <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg">
-            <span className="text-[10px] font-mono uppercase text-slate-500 tracking-wider">
+          <div className="p-3 bg-wash border border-line rounded-xl">
+            <span className="text-[13px] font-mono text-soft">
               Active Session Block
             </span>
-            <p className="text-xs font-semibold text-emerald-400 mt-1 truncate">
+            <p className="text-sm font-semibold text-brand mt-1 truncate">
               {activeBlock ? activeBlock.title : 'No Session Block Active'}
             </p>
-            <p className="text-[10px] text-slate-400">
+            <p className="text-[13px] text-soft">
               {activeBlock ? `${activeBlock.startTime} - ${activeBlock.endTime}` : 'Activate a block below'}
             </p>
           </div>
 
-          <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg">
-            <span className="text-[10px] font-mono uppercase text-slate-500 tracking-wider">
+          <div className="p-3 bg-wash border border-line rounded-xl">
+            <span className="text-[13px] font-mono text-soft">
               Current Session Present
             </span>
-            <p className="text-lg font-bold font-mono text-white mt-0.5">
+            <p className="text-lg font-bold font-mono text-ink mt-0.5">
               {activeBlock ? activeBlock.totalPresent : 0}
             </p>
-            <p className="text-[10px] text-slate-400">
+            <p className="text-[13px] text-soft">
               in active checkpoint session
             </p>
           </div>
 
-          <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg">
-            <span className="text-[10px] font-mono uppercase text-slate-500 tracking-wider">
+          <div className="p-3 bg-wash border border-line rounded-xl">
+            <span className="text-[13px] font-mono text-soft">
               Physical In-Venue
             </span>
-            <p className="text-lg font-bold font-mono text-emerald-400 mt-0.5">
+            <p className="text-lg font-bold font-mono text-brand mt-0.5">
               {registrations.filter((r) => r.physicalStatus === 'CHECKED_IN' || r.physicalStatus === 'RE_ENTERED').length}
             </p>
-            <p className="text-[10px] text-slate-400">
+            <p className="text-[13px] text-soft">
               {registrations.filter((r) => r.physicalStatus === 'CHECKED_OUT').length} stepped out
             </p>
           </div>
 
-          <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg">
-            <span className="text-[10px] font-mono uppercase text-slate-500 tracking-wider">
+          <div className="p-3 bg-wash border border-line rounded-xl">
+            <span className="text-[13px] font-mono text-soft">
               Drop-Off Retention
             </span>
-            <p className="text-lg font-bold font-mono text-amber-400 mt-0.5">
+            <p className="text-lg font-bold font-mono text-warn mt-0.5">
               {dropOff?.overallRetentionPct ?? 100}%
             </p>
-            <p className="text-[10px] text-slate-400 truncate">
+            <p className="text-[13px] text-soft truncate">
               Peak Drop: {dropOff?.largestDropOffBlock || 'None'}
             </p>
           </div>
@@ -322,14 +322,14 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+      <div className="flex items-center justify-between border-b border-line pb-2">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setSubTab('live')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
               subTab === 'live'
-                ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-tint text-brand border border-line'
+                : 'text-soft hover:text-ink'
             }`}
           >
             <QrCode className="w-3.5 h-3.5" />
@@ -338,10 +338,10 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
           <button
             onClick={() => setSubTab('matrix')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
               subTab === 'matrix'
-                ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-tint text-brand border border-line'
+                : 'text-soft hover:text-ink'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -350,10 +350,10 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
           <button
             onClick={() => setSubTab('blocks')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
               subTab === 'blocks'
-                ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-tint text-brand border border-line'
+                : 'text-soft hover:text-ink'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -362,10 +362,10 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
           <button
             onClick={() => setSubTab('audit')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
               subTab === 'audit'
-                ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-tint text-brand border border-line'
+                : 'text-soft hover:text-ink'
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -376,7 +376,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
         {subTab === 'matrix' && activeBlock && (
           <button
             onClick={() => setShowMassModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-lg hover:bg-amber-900/50"
+            className="flex items-center gap-1.5 px-3 py-1 text-sm font-medium text-warn bg-warn-soft border border-warn-line rounded-xl hover:bg-warn-soft"
           >
             <CheckSquare className="w-3.5 h-3.5" />
             Mass Attendance
@@ -389,12 +389,12 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Live Scan Input & Duplicate Detector */}
           <div className="lg:col-span-6 space-y-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-              <h3 className="text-xs font-semibold text-white mb-1 flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-emerald-400" />
+            <div className="bg-white border border-line rounded-xl p-5">
+              <h3 className="text-sm font-semibold text-ink mb-1 flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-brand" />
                 Live QR Badge Scanner
               </h3>
-              <p className="text-[11px] text-slate-400 mb-4">
+              <p className="text-[13px] text-soft mb-4">
                 Scan pass badges with a handheld scanner, or type a booking ID. Automatic session block tagging & duplicate detection.
               </p>
 
@@ -402,30 +402,30 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
               <div className="grid grid-cols-3 gap-2 mb-4">
                 <button
                   onClick={() => setScanMode('AUTO')}
-                  className={`px-2 py-1.5 text-xs font-medium rounded-lg border flex items-center justify-center gap-1.5 ${
+                  className={`px-2 py-1.5 text-sm font-medium rounded-xl border flex items-center justify-center gap-1.5 ${
                     scanMode === 'AUTO'
-                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-600/60 font-semibold'
-                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                      ? 'bg-brand-soft text-brand border-brand-line font-semibold'
+                      : 'bg-wash text-soft border-line hover:border-line'
                   }`}
                 >
                   <LogIn className="w-3.5 h-3.5" /> Check-In / Session
                 </button>
                 <button
                   onClick={() => setScanMode('CHECK_OUT')}
-                  className={`px-2 py-1.5 text-xs font-medium rounded-lg border flex items-center justify-center gap-1.5 ${
+                  className={`px-2 py-1.5 text-sm font-medium rounded-xl border flex items-center justify-center gap-1.5 ${
                     scanMode === 'CHECK_OUT'
-                      ? 'bg-blue-950/60 text-blue-300 border-blue-600/60 font-semibold'
-                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                      ? 'bg-brand-soft text-brand border-brand-line font-semibold'
+                      : 'bg-wash text-soft border-line hover:border-line'
                   }`}
                 >
                   <LogOut className="w-3.5 h-3.5" /> Check-Out
                 </button>
                 <button
                   onClick={() => setScanMode('RE_ENTRY')}
-                  className={`px-2 py-1.5 text-xs font-medium rounded-lg border flex items-center justify-center gap-1.5 ${
+                  className={`px-2 py-1.5 text-sm font-medium rounded-xl border flex items-center justify-center gap-1.5 ${
                     scanMode === 'RE_ENTRY'
-                      ? 'bg-purple-950/60 text-purple-300 border-purple-600/60 font-semibold'
-                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                      ? 'bg-brand-soft text-brand border-brand-line font-semibold'
+                      : 'bg-wash text-soft border-line hover:border-line'
                   }`}
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Re-Entry
@@ -440,20 +440,20 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   onChange={(e) => setScanInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleExecuteScan()}
                   placeholder="Paste QR payload, Booking ID (e.g. BK-7KQ2M9XA), or Registration ID"
-                  className="flex-1 px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white font-mono placeholder:font-sans focus:outline-none focus:border-emerald-500"
+                  className="flex-1 px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink font-mono placeholder:font-sans focus:outline-none focus:border-brand-line"
                 />
                 <button
                   onClick={() => handleExecuteScan()}
                   disabled={isScanning || !scanInput.trim()}
-                  className="px-4 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-40 rounded-xl transition-colors"
                 >
                   {isScanning ? 'Verifying...' : 'Process'}
                 </button>
               </div>
 
               {/* Quick Simulation Badge Chips */}
-              <div className="mt-4 pt-3 border-t border-slate-800/80">
-                <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
+              <div className="mt-4 pt-3 border-t border-line">
+                <span className="text-[13px] font-mono text-soft">
                   Quick check-in (tap to check this person in)
                 </span>
                 <div className="flex flex-wrap gap-1.5 mt-2">
@@ -461,7 +461,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                     <button
                       key={reg.id}
                       onClick={() => handleExecuteScan(reg.qrPayload || reg.bookingId)}
-                      className="px-2.5 py-1 text-[11px] bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 rounded transition-colors"
+                      className="px-2.5 py-1 text-[13px] bg-wash hover:bg-tint border border-line hover:border-line text-ink rounded transition-colors"
                     >
                       {reg.attendeeName} ({reg.bookingId})
                     </button>
@@ -475,22 +475,22 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
               <div
                 className={`p-4 rounded-xl border ${
                   lastScanResult.isDuplicate
-                    ? 'bg-amber-950/40 border-amber-500/80 text-amber-200'
+                    ? 'bg-warn-soft border-warn-line text-warn'
                     : lastScanResult.success
-                    ? 'bg-emerald-950/40 border-emerald-500/80 text-emerald-200'
-                    : 'bg-rose-950/40 border-rose-500/80 text-rose-200'
+                    ? 'bg-brand-soft border-brand-line text-brand'
+                    : 'bg-bad-soft border-bad-line text-bad'
                 }`}
               >
                 <div className="flex items-start gap-3">
                   {lastScanResult.isDuplicate ? (
-                    <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-5 h-5 text-warn shrink-0 mt-0.5" />
                   ) : lastScanResult.success ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-5 h-5 text-brand shrink-0 mt-0.5" />
                   ) : (
-                    <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                    <XCircle className="w-5 h-5 text-bad shrink-0 mt-0.5" />
                   )}
 
-                  <div className="flex-1 text-xs">
+                  <div className="flex-1 text-sm">
                     <p className="font-semibold text-sm">
                       {lastScanResult.isDuplicate
                         ? 'SUSPICIOUS / DUPLICATE SCAN DETECTED'
@@ -502,15 +502,15 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
                     {/* Duplicate details */}
                     {lastScanResult.duplicateScanDetails && (
-                      <div className="mt-2.5 p-2 bg-slate-950/80 border border-amber-600/40 rounded text-[11px] space-y-0.5">
-                        <p className="text-slate-300 font-medium">Prior Scan Record:</p>
-                        <p className="text-slate-400">
+                      <div className="mt-2.5 p-2 bg-wash border border-warn-line rounded text-[13px] space-y-0.5">
+                        <p className="text-ink font-medium">Prior Scan Record:</p>
+                        <p className="text-soft">
                           Timestamp: {formatDateTime(lastScanResult.duplicateScanDetails.scannedAt)}
                         </p>
-                        <p className="text-slate-400">
+                        <p className="text-soft">
                           Scanner Staff: {lastScanResult.duplicateScanDetails.scannerName}
                         </p>
-                        <p className="text-slate-400">
+                        <p className="text-soft">
                           Block: {lastScanResult.duplicateScanDetails.blockTitle}
                         </p>
                       </div>
@@ -518,7 +518,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
                     {/* Participant Details Card */}
                     {lastScanResult.registration && (
-                      <div className="mt-2.5 pt-2 border-t border-current/20 flex items-center justify-between text-[11px]">
+                      <div className="mt-2.5 pt-2 border-t border-current/20 flex items-center justify-between text-[13px]">
                         <span>
                           {lastScanResult.registration.attendeeName} • {lastScanResult.registration.ticketName}
                         </span>
@@ -535,50 +535,50 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
           <div className="lg:col-span-6 space-y-4">
             {/* Session Drop-off Intelligence */}
             {dropOff && (
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+              <div className="bg-white border border-line rounded-xl p-5">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-semibold text-white flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-brand" />
                     Attendance Drop-Off Intelligence
                   </h3>
-                  <span className="text-[11px] font-mono text-emerald-400">
+                  <span className="text-[13px] font-mono text-brand">
                     Retention: {dropOff.overallRetentionPct}%
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 mb-3">
+                <p className="text-[13px] text-soft mb-3">
                   Session-to-session retention calculated from live block records.
                 </p>
 
                 <div className="space-y-2.5">
                   {dropOff.blockStats.map((bs, i) => (
                     <div key={bs.blockId} className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-300 truncate max-w-[220px]">
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="text-ink truncate max-w-[220px]">
                           {bs.order}. {bs.title}
                         </span>
                         <div className="flex items-center gap-2 font-mono">
-                          <span className="text-white font-semibold">{bs.presentCount} present</span>
+                          <span className="text-ink font-semibold">{bs.presentCount} present</span>
                           <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded ${
+                            className={`text-[13px] px-1.5 py-0.2 rounded ${
                               bs.retentionFromPreviousPct >= 90
-                                ? 'bg-emerald-950 text-emerald-400'
+                                ? 'bg-brand-soft text-brand'
                                 : bs.retentionFromPreviousPct >= 75
-                                ? 'bg-amber-950 text-amber-400'
-                                : 'bg-rose-950 text-rose-400'
+                                ? 'bg-warn-soft text-warn'
+                                : 'bg-bad-soft text-bad'
                             }`}
                           >
                             {bs.retentionFromPreviousPct}% ret.
                           </span>
                         </div>
                       </div>
-                      <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-wash rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-emerald-500 rounded-full"
+                          className="h-full bg-brand rounded-full"
                           style={{ width: `${bs.retentionFromPreviousPct}%` }}
                         />
                       </div>
                       {bs.dropOffFromPreviousCount > 0 && (
-                        <p className="text-[10px] text-amber-400/90 font-mono">
+                        <p className="text-[13px] text-warn font-mono">
                           ↳ {bs.dropOffSummary}
                         </p>
                       )}
@@ -589,21 +589,21 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
             )}
 
             {/* Recent Scans feed */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-              <h3 className="text-xs font-semibold text-white mb-2">Recent Scans & Activity</h3>
+            <div className="bg-white border border-line rounded-xl p-5">
+              <h3 className="text-sm font-semibold text-ink mb-2">Recent Scans & Activity</h3>
               <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {auditLogs.slice(0, 6).map((log) => (
                   <div
                     key={log.id}
-                    className="p-2 bg-slate-950 border border-slate-800 rounded-lg text-[11px] flex items-center justify-between"
+                    className="p-2 bg-wash border border-line rounded-xl text-[13px] flex items-center justify-between"
                   >
                     <div>
-                      <p className="text-slate-200 font-medium">{log.attendeeName || log.reason}</p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-ink font-medium">{log.attendeeName || log.reason}</p>
+                      <p className="text-[13px] text-soft">
                         {log.actionType} • by {log.actorName} ({log.source})
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                    <span className="text-[13px] font-mono text-soft shrink-0">
                       {formatTime(log.timestamp.slice(11, 16))}
                     </span>
                   </div>
@@ -616,16 +616,16 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
       {/* TAB 2: SESSION ATTENDANCE MATRIX */}
       {subTab === 'matrix' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="bg-white border border-line rounded-xl p-5 space-y-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-72">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-soft absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search attendee, booking ID, or team..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full pl-8 pr-3 py-1.5 text-sm bg-wash border border-line rounded-xl text-ink"
               />
             </div>
 
@@ -633,7 +633,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
               <select
                 value={deptFilter}
                 onChange={(e) => setDeptFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-300"
+                className="px-2.5 py-1.5 text-sm bg-wash border border-line rounded-xl text-ink"
               >
                 <option value="ALL">All Departments</option>
                 {departments.map((d) => (
@@ -646,9 +646,9 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
           </div>
 
           {/* Matrix Table */}
-          <div className="overflow-x-auto border border-slate-800 rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950 text-slate-400 uppercase font-mono text-[10px] border-b border-slate-800">
+          <div className="overflow-x-auto border border-line rounded-xl">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-wash text-soft font-mono text-[13px] border-b border-line">
                 <tr>
                   <th className="py-2.5 px-3">Attendee / Team</th>
                   <th className="py-2.5 px-3">Ticket</th>
@@ -663,24 +663,24 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   <th className="py-2.5 px-3 text-right">Attendance %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-300">
+              <tbody className="divide-y divide-line text-ink">
                 {filteredRegistrations.map((reg) => {
                   const regRecords = records.filter((r) => r.registrationId === reg.id && r.status === 'PRESENT');
                   const attendedCount = regRecords.length;
                   const pct = blocks.length > 0 ? Math.round((attendedCount / blocks.length) * 100) : 0;
 
                   return (
-                    <tr key={reg.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="py-2.5 px-3 font-medium text-white">
+                    <tr key={reg.id} className="hover:bg-tint transition-colors">
+                      <td className="py-2.5 px-3 font-medium text-ink">
                         <div>{reg.attendeeName}</div>
                         {reg.teamName && (
-                          <div className="text-[10px] text-emerald-400">Team: {reg.teamName}</div>
+                          <div className="text-[13px] text-brand">Team: {reg.teamName}</div>
                         )}
-                        <div className="text-[10px] font-mono text-slate-500">{reg.bookingId}</div>
+                        <div className="text-[13px] font-mono text-soft">{reg.bookingId}</div>
                       </td>
 
                       <td className="py-2.5 px-3">
-                        <span className="text-slate-300">{reg.ticketName}</span>
+                        <span className="text-ink">{reg.ticketName}</span>
                       </td>
 
                       <td className="py-2.5 px-3">
@@ -696,11 +696,11 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                         return (
                           <td key={b.id} className="py-2.5 px-3 text-center">
                             {isPresent ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+                              <span className="inline-flex items-center gap-1 text-[13px] text-brand font-medium">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Present
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                              <span className="inline-flex items-center gap-1 text-[13px] text-soft">
                                 <XCircle className="w-3.5 h-3.5" /> Absent
                               </span>
                             )}
@@ -711,7 +711,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                       <td className="py-2.5 px-3 text-right font-mono font-semibold">
                         <span
                           className={
-                            pct >= 75 ? 'text-emerald-400' : pct >= 50 ? 'text-amber-400' : 'text-slate-500'
+                            pct >= 75 ? 'text-brand' : pct >= 50 ? 'text-warn' : 'text-soft'
                           }
                         >
                           {attendedCount}/{blocks.length} ({pct}%)
@@ -728,17 +728,17 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
       {/* TAB 3: DYNAMIC ATTENDANCE BLOCKS MANAGER */}
       {subTab === 'blocks' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="bg-white border border-line rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-semibold text-white">Dynamic Session Blocks</h3>
-              <p className="text-[11px] text-slate-400">
+              <h3 className="text-sm font-semibold text-ink">Dynamic Session Blocks</h3>
+              <p className="text-[13px] text-soft">
                 Activate blocks to direct incoming scans into the corresponding session checkpoint.
               </p>
             </div>
             <button
               onClick={() => setShowAddBlockModal(true)}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded hover:bg-emerald-900/50"
+              className="flex items-center gap-1 px-3 py-1.5 text-sm text-brand bg-brand-soft border border-brand-line rounded hover:bg-brand-soft"
             >
               <Plus className="w-3.5 h-3.5" /> Add Block
             </button>
@@ -750,28 +750,28 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 key={b.id}
                 className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                   b.isActive
-                    ? 'bg-emerald-950/20 border-emerald-500/60 shadow-md'
+                    ? 'bg-brand-soft border-brand-line'
                     : b.isClosed
-                    ? 'bg-slate-950 border-slate-800/80 opacity-70'
-                    : 'bg-slate-950 border-slate-800'
+                    ? 'bg-wash border-line opacity-70'
+                    : 'bg-wash border-line'
                 }`}
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-slate-500">#{b.order}</span>
-                    <h4 className="text-xs font-semibold text-white">{b.title}</h4>
+                    <span className="text-sm font-mono font-bold text-soft">#{b.order}</span>
+                    <h4 className="text-sm font-semibold text-ink">{b.title}</h4>
                     {b.isActive && (
-                      <span className="px-1.5 py-0.2 text-[10px] font-semibold text-emerald-300 bg-emerald-900/60 rounded border border-emerald-700">
+                      <span className="px-1.5 py-0.2 text-[13px] font-semibold text-brand bg-brand-soft rounded border border-brand-line">
                         ACTIVE SESSION
                       </span>
                     )}
                     {b.isClosed && (
-                      <span className="px-1.5 py-0.2 text-[10px] font-semibold text-slate-400 bg-slate-800 rounded">
+                      <span className="px-1.5 py-0.2 text-[13px] font-semibold text-soft bg-tint rounded">
                         CLOSED
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1">
+                  <p className="text-[13px] text-soft mt-1">
                     Timing: {b.startTime} - {b.endTime} • Total Verified Present: {b.totalPresent}
                   </p>
                 </div>
@@ -780,7 +780,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   {!b.isActive && (
                     <button
                       onClick={() => handleActivateBlock(b.id)}
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-400 bg-emerald-950/60 border border-emerald-700/60 rounded hover:bg-emerald-900/60"
+                      className="flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-brand bg-brand-soft border border-brand-line rounded hover:bg-brand-soft"
                     >
                       <Play className="w-3 h-3" /> Set Active
                     </button>
@@ -788,7 +788,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   {b.isActive && (
                     <button
                       onClick={() => handleCloseBlock(b.id)}
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded"
+                      className="flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-ink bg-tint hover:bg-line rounded"
                     >
                       Close Block
                     </button>
@@ -802,38 +802,38 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
       {/* TAB 4: AUDIT TRAIL LOGS */}
       {subTab === 'audit' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div className="bg-white border border-line rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-line">
             <div>
-              <h3 className="text-xs font-semibold text-white">Immutable Operations Audit Trail</h3>
-              <p className="text-[11px] text-slate-400">
+              <h3 className="text-sm font-semibold text-ink">Immutable Operations Audit Trail</h3>
+              <p className="text-[13px] text-soft">
                 Every scan, manual override, block toggle, and cert action is cryptographically logged.
               </p>
             </div>
-            <span className="text-xs font-mono text-slate-400">{auditLogs.length} Records</span>
+            <span className="text-sm font-mono text-soft">{auditLogs.length} Records</span>
           </div>
 
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {auditLogs.map((log) => (
               <div
                 key={log.id}
-                className="p-3 bg-slate-950 border border-slate-800/90 rounded-lg text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2"
+                className="p-3 bg-wash border border-line rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-emerald-400 font-semibold uppercase">
+                    <span className="font-mono text-[13px] text-brand font-semibold">
                       [{log.actionType}]
                     </span>
-                    <span className="text-white font-medium">{log.attendeeName || log.blockTitle || 'Event Level'}</span>
+                    <span className="text-ink font-medium">{log.attendeeName || log.blockTitle || 'Event Level'}</span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[13px] text-soft mt-0.5">
                     {log.reason} {log.details ? `— ${log.details}` : ''}
                   </p>
-                  <p className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                  <p className="text-[13px] text-soft mt-0.5 font-mono">
                     Actor: {log.actorName} ({log.actorRole}) • Source: {log.source}
                   </p>
                 </div>
-                <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                <span className="text-[13px] font-mono text-soft shrink-0">
                   {formatDateTime(log.timestamp)}
                 </span>
               </div>
@@ -850,36 +850,36 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
         subtitle="Define a new trackable session checkpoint"
         maxWidth="md"
       >
-        <form onSubmit={handleCreateBlockSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleCreateBlockSubmit} className="space-y-4 text-sm">
           <div>
-            <label className="block text-slate-300 mb-1">Block Title *</label>
+            <label className="block text-ink mb-1">Block Title *</label>
             <input
               type="text"
               required
               placeholder="e.g. Afternoon Keynote & Fireside"
               value={newBlockTitle}
               onChange={(e) => setNewBlockTitle(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 mb-1">Start Time</label>
+              <label className="block text-ink mb-1">Start Time</label>
               <input
                 type="text"
                 value={newBlockStart}
                 onChange={(e) => setNewBlockStart(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1">End Time</label>
+              <label className="block text-ink mb-1">End Time</label>
               <input
                 type="text"
                 value={newBlockEnd}
                 onChange={(e) => setNewBlockEnd(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               />
             </div>
           </div>
@@ -888,13 +888,13 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
             <button
               type="button"
               onClick={() => setShowAddBlockModal(false)}
-              className="px-3 py-1.5 text-xs text-slate-400 bg-slate-800 rounded"
+              className="px-3 py-1.5 text-sm text-soft bg-tint rounded"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded"
+              className="px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded"
             >
               Save Block
             </button>
@@ -910,24 +910,24 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
         subtitle={`Session Target: ${activeBlock?.title || 'Active Block'}`}
         maxWidth="md"
       >
-        <form onSubmit={handleMassAttendanceSubmit} className="space-y-4 text-xs">
-          <div className="p-3 bg-amber-950/30 border border-amber-800/40 rounded-lg text-amber-200">
-            <p className="font-semibold text-xs">Audit Protection Warning</p>
-            <p className="text-[11px] text-amber-300/80 mt-0.5">
+        <form onSubmit={handleMassAttendanceSubmit} className="space-y-4 text-sm">
+          <div className="p-3 bg-warn-soft border border-warn-line rounded-xl text-warn">
+            <p className="font-semibold text-sm">Audit Protection Warning</p>
+            <p className="text-[13px] text-warn mt-0.5">
               Bulk actions require a verifiable justification reason and are permanently preserved in the event audit trail.
             </p>
           </div>
 
           <div>
-            <label className="block text-slate-300 mb-1">Action Type</label>
+            <label className="block text-ink mb-1">Action Type</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setMassAction('MARK_PRESENT')}
                 className={`p-2 rounded border text-center ${
                   massAction === 'MARK_PRESENT'
-                    ? 'bg-emerald-950/60 border-emerald-600 text-emerald-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    ? 'bg-brand-soft border-brand-line text-brand'
+                    : 'bg-wash border-line text-soft'
                 }`}
               >
                 Mark Filtered Present
@@ -937,8 +937,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 onClick={() => setMassAction('UNMARK')}
                 className={`p-2 rounded border text-center ${
                   massAction === 'UNMARK'
-                    ? 'bg-rose-950/60 border-rose-600 text-rose-300'
-                    : 'bg-slate-950 border-slate-800 text-slate-400'
+                    ? 'bg-bad-soft border-bad-line text-bad'
+                    : 'bg-wash border-line text-soft'
                 }`}
               >
                 Unmark Filtered
@@ -947,11 +947,11 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
           </div>
 
           <div>
-            <label className="block text-slate-300 mb-1">Target Department Filter</label>
+            <label className="block text-ink mb-1">Target Department Filter</label>
             <select
               value={massFilterDept}
               onChange={(e) => setMassFilterDept(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
             >
               <option value="ALL">All Approved Attendees</option>
               {departments.map((d) => (
@@ -963,13 +963,13 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
           </div>
 
           <div>
-            <label className="block text-slate-300 mb-1">Audit Justification Reason *</label>
+            <label className="block text-ink mb-1">Audit Justification Reason *</label>
             <textarea
               rows={2}
               required
               value={massReason}
               onChange={(e) => setMassReason(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-white"
+              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
               placeholder="e.g. Auditorium roll call completed by floor managers."
             />
           </div>
@@ -978,13 +978,13 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
             <button
               type="button"
               onClick={() => setShowMassModal(false)}
-              className="px-3 py-1.5 text-xs text-slate-400 bg-slate-800 rounded"
+              className="px-3 py-1.5 text-sm text-soft bg-tint rounded"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded"
+              className="px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded"
             >
               Confirm & Execute
             </button>

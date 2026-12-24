@@ -43,22 +43,22 @@ export const ProfileView: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto w-full px-4 sm:px-6 py-10 space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Your profile</h1>
-        <p className="text-sm text-slate-400 mt-1">{currentUser.email}</p>
+        <h1 className="text-2xl font-bold text-ink">Your profile</h1>
+        <p className="text-sm text-soft mt-1">{currentUser.email}</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-soft">
         <span>Role:</span>
         <Badge status="APPROVED" label={currentUser.role} />
         {currentOrg && (
           <>
             <span className="ml-2">Organization:</span>
-            <span className="text-slate-200">{currentOrg.name}</span>
+            <span className="text-ink">{currentOrg.name}</span>
           </>
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="bg-white border border-line rounded-2xl p-6 space-y-4" noValidate>
         <AuthError message={error} />
         <AuthField id="p-name" label="Full name" value={form.name} onChange={set('name')} disabled={busy} />
         <AuthField id="p-phone" label="Phone" type="tel" value={form.phone} onChange={set('phone')} disabled={busy} />
@@ -70,11 +70,11 @@ export const ProfileView: React.FC = () => {
           <button
             type="submit"
             disabled={busy}
-            className="px-4 py-2 text-sm font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 rounded-lg"
+            className="px-4 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-60 rounded-xl"
           >
             {busy ? 'Saving…' : 'Save changes'}
           </button>
-          {saved && <span className="text-sm text-emerald-400" role="status">Saved</span>}
+          {saved && <span className="text-sm text-brand" role="status">Saved</span>}
         </div>
       </form>
     </div>

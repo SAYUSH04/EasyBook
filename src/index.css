@@ -1,25 +1,112 @@
+@import "@fontsource/baloo-2/latin-700.css";
+@import "@fontsource/baloo-2/latin-800.css";
+@import "@fontsource/hind/latin-400.css";
+@import "@fontsource/hind/latin-500.css";
+@import "@fontsource/hind/latin-600.css";
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Hind", system-ui, sans-serif;
+  --font-display: "Baloo 2", "Hind", system-ui, sans-serif;
+
+  /* Text and surfaces */
+  --color-ink: #1f1a3d;
+  --color-soft: #625d7d;
+  --color-line: #dcd8e6;
+  --color-wash: #f7f5fa;
+  --color-tint: #edeaf3;
+
+  /* Brand */
+  --color-sun: #ffc93c;
+  --color-brand: #3454d1;
+  --color-brand-deep: #2540a8;
+  --color-brand-soft: #e6ecff;
+  --color-brand-line: #b4c4fb;
+
+  /* Status */
+  --color-good: #11694a;
+  --color-good-soft: #d9f5e6;
+  --color-warn: #875100;
+  --color-warn-soft: #fff0c7;
+  --color-warn-line: #f0cd72;
+  --color-bad: #b3213f;
+  --color-bad-soft: #ffe3e8;
+  --color-bad-line: #f5a9b8;
+
+  /* Ticket paper */
+  --color-paper-pink: #ffb1c6;
+  --color-paper-sky: #a9c8ff;
+  --color-paper-mint: #a5e5c8;
+  --color-paper-peach: #ffb88f;
+  --color-paper-sun: #ffd666;
+}
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased font-sans;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply bg-white text-ink antialiased font-sans;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+  button, a, summary, label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  @media (max-width: 640px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full font-display font-bold text-base leading-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-ink text-white hover:bg-brand-deep;
+  }
+  .btn-quiet {
+    @apply bg-white text-ink border-2 border-ink hover:bg-tint;
+  }
+  .field {
+    @apply w-full min-h-11 px-3.5 py-2 bg-white border-2 border-line rounded-xl text-ink placeholder-soft focus:outline-none focus:border-brand disabled:opacity-60;
   }
 
-  /* Custom subtle scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  /* A ticket is a .ticket-top and a .ticket-stub. Where they meet, a notch is cut from each side. */
+  .ticket-top, .ticket-stub {
+    --notch: 11px;
+    --cut: #0000 calc(var(--notch) - 0.5px), #000 var(--notch);
+    -webkit-mask: radial-gradient(circle at 0 var(--at), var(--cut)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% var(--at), var(--cut)) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle at 0 var(--at), var(--cut)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% var(--at), var(--cut)) right / 51% 100% no-repeat;
   }
-  ::-webkit-scrollbar-track {
-    background: #090d16;
+  .ticket-top {
+    --at: 100%;
+    @apply rounded-t-2xl;
   }
-  ::-webkit-scrollbar-thumb {
-    background: #1e293b;
-    border-radius: 9999px;
+  .ticket-stub {
+    --at: 0%;
+    @apply relative rounded-b-2xl;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+  .ticket-stub::before {
+    content: "";
+    @apply absolute top-0 inset-x-5 border-t-2 border-dashed border-ink/40;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

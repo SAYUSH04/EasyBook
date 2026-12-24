@@ -32,7 +32,7 @@ export const LoginView: React.FC = () => {
       footer={
         <>
           New to EasyBook?{' '}
-          <Link to="/register" state={{ from }} className="text-emerald-400 hover:text-emerald-300 font-medium">
+          <Link to="/register" state={{ from }} className="text-brand hover:text-brand font-medium">
             Create an account
           </Link>
         </>
@@ -61,7 +61,7 @@ export const LoginView: React.FC = () => {
           disabled={busy}
         />
         <div className="flex justify-end -mt-1">
-          <Link to="/forgot-password" state={{ email }} className="text-xs text-slate-400 hover:text-emerald-300">
+          <Link to="/forgot-password" state={{ email }} className="text-sm text-soft hover:text-brand">
             Forgot password?
           </Link>
         </div>

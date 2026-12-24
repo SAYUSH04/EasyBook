@@ -7,17 +7,22 @@ interface BadgeProps {
   size?: 'sm' | 'md';
 }
 
+/** NOT_CHECKED_IN reads as "Not checked in". */
+const sentence = (status: string) => {
+  const words = status.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 export const Badge: React.FC<BadgeProps> = ({ status, label, size = 'sm' }) => {
   const colors = getStatusColor(status);
-  const displayLabel = label || status.replace(/_/g, ' ');
+  const displayLabel = label || sentence(status);
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-medium border ${colors.bg} ${colors.text} ${colors.border} ${
-        size === 'sm' ? 'px-2 py-0.5 text-xs rounded' : 'px-2.5 py-1 text-xs rounded-md'
+      className={`inline-flex items-center font-semibold rounded-full whitespace-nowrap ${colors.bg} ${colors.text} ${
+        size === 'sm' ? 'px-2.5 py-0.5 text-sm' : 'px-3 py-1 text-[15px]'
       }`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
       {displayLabel}
     </span>
   );

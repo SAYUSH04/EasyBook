@@ -1,15 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import {
-  Calendar,
-  QrCode,
-  ShieldCheck,
-  ChevronDown,
-  Layers,
-  Sparkles,
-  LogOut,
-  UserCircle,
-} from 'lucide-react';
+import { Award, CalendarDays, ChevronDown, LayoutList, LogOut, Plus, Ticket, UserCircle } from 'lucide-react';
+import { MascotFace } from '../mascot/Mascot';
 import { useAuth } from '../../context/AuthContext';
 
 interface NavbarProps {
@@ -17,14 +9,14 @@ interface NavbarProps {
 }
 
 const desktopLink = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
-    isActive
-      ? 'text-white bg-slate-800 border border-slate-700'
-      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+  `px-4 min-h-10 flex items-center rounded-full font-medium transition-colors ${
+    isActive ? 'bg-ink text-white' : 'text-ink hover:bg-ink/10'
   }`;
 
-const mobileLink = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-1 text-xs font-medium rounded ${isActive ? 'text-emerald-400 bg-slate-900' : 'text-slate-400'}`;
+const tabLink = ({ isActive }: { isActive: boolean }) =>
+  `flex-1 flex flex-col items-center gap-1 pt-2.5 pb-2 text-[13px] leading-none ${
+    isActive ? 'text-brand font-semibold' : 'text-soft font-medium'
+  }`;
 
 export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
   const { currentUser, currentOrg, loading, logout } = useAuth();
@@ -51,136 +43,99 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-slate-800 bg-slate-950/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
-          {/* Logo & Brand */}
+    <>
+      <header className="sticky top-0 z-40 w-full bg-sun">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
-            <Link to="/events" className="flex items-center gap-2.5 text-left group">
-              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:border-emerald-500/60 transition-colors">
-                <Layers className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-base tracking-tight text-white">EasyBook</span>
-                  <span className="px-1.5 py-0.2 text-[10px] font-semibold text-emerald-400 bg-emerald-950/70 border border-emerald-800/60 rounded">
-                    OPS
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-400 -mt-0.5 tracking-wide uppercase font-mono">
-                  Commission-Free
-                </p>
-              </div>
+            <Link to="/events" className="flex items-center gap-2">
+              <MascotFace className="w-12 h-auto" />
+              <span className="font-display font-extrabold text-[26px] leading-none pt-1">EasyBook</span>
             </Link>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1">
-              <NavLink to="/events" className={desktopLink}>
-                <Calendar className="w-3.5 h-3.5" />
-                Explore Events
-              </NavLink>
-              {currentUser && (
-                <NavLink to="/passes" className={desktopLink}>
-                  <QrCode className="w-3.5 h-3.5" />
-                  My Passes & QR
-                </NavLink>
-              )}
-              {isOrganizer && (
-                <NavLink to="/organizer" className={desktopLink}>
-                  <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                  Organizer Workspace
-                </NavLink>
-              )}
-              <NavLink to="/verify" className={desktopLink}>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                Verify Certificate
-              </NavLink>
+            <nav className="hidden md:flex items-center gap-1" aria-label="Main">
+              <NavLink to="/events" className={desktopLink}>Events</NavLink>
+              {currentUser && <NavLink to="/passes" className={desktopLink}>My passes</NavLink>}
+              {isOrganizer && <NavLink to="/organizer" className={desktopLink}>Organize</NavLink>}
+              <NavLink to="/verify" className={desktopLink}>Certificates</NavLink>
             </nav>
           </div>
 
-          {/* Right side: account */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {isOrganizer && openCreateModal && (
-              <button
-                onClick={openCreateModal}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors shadow-xs"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Create Event
+              <button onClick={openCreateModal} className="btn btn-primary hidden sm:inline-flex">
+                <Plus className="w-4 h-4" strokeWidth={3} />
+                New event
               </button>
             )}
 
             {loading ? (
-              <div className="w-24 h-8 rounded-lg bg-slate-900 animate-pulse" aria-hidden />
+              <div className="w-20 h-10 rounded-full bg-ink/10" aria-hidden />
             ) : currentUser ? (
               <div className="relative" ref={menuRef}>
                 <button
                   onClick={() => setMenuOpen((o) => !o)}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-300 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-lg transition-colors"
+                  aria-label={`Account: ${currentUser.name}`}
+                  className="flex items-center gap-1.5 min-h-11 pl-1.5 pr-2.5 rounded-full hover:bg-ink/10 transition-colors"
                 >
-                  <UserCircle className="w-4 h-4 text-emerald-400" />
-                  <span className="hidden sm:inline max-w-[10rem] truncate text-white font-semibold">
-                    {currentUser.name}
+                  <span className="w-9 h-9 rounded-full bg-white flex items-center justify-center font-display font-bold text-lg leading-none pt-0.5">
+                    {currentUser.name.charAt(0).toUpperCase()}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="hidden sm:inline max-w-[10rem] truncate font-medium">{currentUser.name}</span>
+                  <ChevronDown className="w-4 h-4" />
                 </button>
 
                 {menuOpen && (
-                  <div role="menu" className="absolute right-0 mt-2 w-64 p-2 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl z-50 text-xs">
-                    <div className="px-2 py-1.5 border-b border-slate-800 mb-1">
-                      <p className="text-slate-200 font-medium text-xs truncate">{currentUser.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{currentUser.email}</p>
-                      <p className="mt-1 text-[10px] uppercase font-mono tracking-wider text-emerald-400">
-                        {currentUser.role}
-                        {currentOrg ? ` · ${currentOrg.name}` : ''}
+                  <div role="menu" className="absolute right-0 mt-2 w-64 p-2 bg-white border-2 border-ink rounded-2xl z-50">
+                    <div className="px-3 pt-1.5 pb-2.5 mb-1 border-b border-line">
+                      <p className="font-semibold truncate">{currentUser.name}</p>
+                      <p className="text-sm text-soft truncate">{currentUser.email}</p>
+                      <p className="text-sm text-soft truncate">
+                        {currentUser.role.charAt(0) + currentUser.role.slice(1).toLowerCase()}
+                        {currentOrg ? `, ${currentOrg.name}` : ''}
                       </p>
                     </div>
                     <Link
                       to="/profile"
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="w-full flex items-center gap-2 p-2 rounded-lg text-slate-300 hover:bg-slate-800"
+                      className="w-full min-h-11 flex items-center gap-2.5 px-3 rounded-xl hover:bg-tint"
                     >
-                      <UserCircle className="w-3.5 h-3.5" />
+                      <UserCircle className="w-5 h-5" />
                       Profile
                     </Link>
                     <button
                       role="menuitem"
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-2 p-2 rounded-lg text-left text-slate-300 hover:bg-slate-800"
+                      className="w-full min-h-11 flex items-center gap-2.5 px-3 rounded-xl text-left hover:bg-tint"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
+                      <LogOut className="w-5 h-5" />
                       Sign out
                     </button>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link to="/login" className="px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white rounded-lg">
-                  Sign in
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg"
-                >
-                  Register
-                </Link>
-              </div>
+              <>
+                <Link to="/login" className="px-3 min-h-11 flex items-center font-medium">Sign in</Link>
+                <Link to="/register" className="btn btn-primary">Join</Link>
+              </>
             )}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Mobile navigation tab bar */}
-      <div className="flex md:hidden border-t border-slate-800/80 px-2 py-1.5 justify-around bg-slate-950">
-        <NavLink to="/events" className={mobileLink}>Explore</NavLink>
-        {currentUser && <NavLink to="/passes" className={mobileLink}>My Passes</NavLink>}
-        {isOrganizer && <NavLink to="/organizer" className={mobileLink}>Workspace</NavLink>}
-        <NavLink to="/verify" className={mobileLink}>Verify</NavLink>
-      </div>
-    </header>
+      {/* Phones get their tabs at the thumb */}
+      <nav
+        aria-label="Main"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white border-t-2 border-line pb-[env(safe-area-inset-bottom)]"
+      >
+        <NavLink to="/events" className={tabLink}><CalendarDays className="w-6 h-6" />Events</NavLink>
+        {currentUser && <NavLink to="/passes" className={tabLink}><Ticket className="w-6 h-6" />My passes</NavLink>}
+        {isOrganizer && <NavLink to="/organizer" className={tabLink}><LayoutList className="w-6 h-6" />Organize</NavLink>}
+        <NavLink to="/verify" className={tabLink}><Award className="w-6 h-6" />Certificates</NavLink>
+      </nav>
+    </>
   );
 };

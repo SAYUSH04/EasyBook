@@ -108,32 +108,32 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
     <div className="max-w-3xl mx-auto py-8 px-4 sm:px-6">
       {/* Header */}
       <div className="text-center mb-8">
-        <div className="inline-flex p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mb-3">
+        <div className="inline-flex p-3 rounded-2xl bg-brand-soft border border-brand-line text-brand mb-3">
           <ShieldCheck className="w-8 h-8" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Public Certificate Verification</h1>
-        <p className="mt-1 text-xs text-slate-400 max-w-md mx-auto">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Public Certificate Verification</h1>
+        <p className="mt-1 text-sm text-soft max-w-md mx-auto">
           Verify authentic EasyBook credentials against tamper-resistant attendance records.
         </p>
       </div>
 
       {/* Search Input Box */}
       <form onSubmit={handleSearch} className="mb-8">
-        <div className="flex gap-2 p-1.5 bg-slate-900 border border-slate-800 rounded-xl shadow-lg">
+        <div className="flex gap-2 p-1.5 bg-white border border-line rounded-xl">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+            <Search className="w-4 h-4 text-soft absolute left-3 top-3" />
             <input
               type="text"
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
               placeholder="Enter Certificate ID (e.g. EASYBOOK-CERT-2026-K7MQ2XR9TP)"
-              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white font-mono placeholder:font-sans focus:outline-none focus:border-emerald-500"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink font-mono placeholder:font-sans focus:outline-none focus:border-brand-line"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="px-5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 rounded-lg transition-colors shrink-0"
+            className="px-5 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-50 rounded-xl transition-colors shrink-0"
           >
             {loading ? 'Verifying...' : 'Verify Credential'}
           </button>
@@ -142,24 +142,24 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
 
       {/* Verification Result Card */}
       {errorMessage && (
-        <div className="mb-6 p-4 rounded-xl border border-rose-800 bg-rose-950/40 text-xs text-rose-300">{errorMessage}</div>
+        <div className="mb-6 p-4 rounded-xl border border-bad-line bg-bad-soft text-sm text-bad">{errorMessage}</div>
       )}
 
       {result.searched && (
         <div>
           {result.status === 'VALID' && result.cert && (
-            <div className="bg-slate-900 border border-emerald-500/50 rounded-2xl p-6 shadow-2xl space-y-6">
+            <div className="bg-white border border-brand-line rounded-2xl p-6 space-y-6">
               {/* Top verification banner */}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center justify-between pb-4 border-b border-line">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/50 flex items-center justify-center text-emerald-400">
+                  <div className="w-10 h-10 rounded-xl bg-brand-soft border border-brand-line flex items-center justify-center text-brand">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <span className="px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 rounded">
+                    <span className="px-2 py-0.5 text-[13px] font-mono font-bold text-brand bg-brand-soft border border-brand-line rounded">
                       AUTHENTIC & VALID CREDENTIAL
                     </span>
-                    <h3 className="text-base font-semibold text-white mt-1">
+                    <h3 className="text-base font-semibold text-ink mt-1">
                       {result.cert.certificateNumber}
                     </h3>
                   </div>
@@ -167,69 +167,69 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
 
                 <button
                   onClick={handleDownload}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded-xl transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" /> Download PDF
                 </button>
               </div>
 
               {/* Details grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase">Participant</span>
-                  <p className="text-sm font-semibold text-white mt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div className="p-3 bg-wash border border-line rounded-xl">
+                  <span className="text-[13px] font-mono text-soft">Participant</span>
+                  <p className="text-sm font-semibold text-ink mt-0.5">
                     {result.cert.participantName}
                   </p>
                 </div>
 
-                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase">
+                <div className="p-3 bg-wash border border-line rounded-xl">
+                  <span className="text-[13px] font-mono text-soft">
                     Certificate Type
                   </span>
-                  <p className="text-sm font-semibold text-emerald-400 mt-0.5">
+                  <p className="text-sm font-semibold text-brand mt-0.5">
                     {result.cert.certificateType}
                   </p>
-                  <p className="text-[11px] text-slate-400">Verified Achievement</p>
+                  <p className="text-[13px] text-soft">Verified Achievement</p>
                 </div>
 
-                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase">
+                <div className="p-3 bg-wash border border-line rounded-xl">
+                  <span className="text-[13px] font-mono text-soft">
                     Event & Organization
                   </span>
-                  <p className="text-xs font-semibold text-white mt-0.5">
+                  <p className="text-sm font-semibold text-ink mt-0.5">
                     {result.cert.eventName}
                   </p>
-                  <p className="text-[11px] text-slate-400">{result.cert.organizationName}</p>
+                  <p className="text-[13px] text-soft">{result.cert.organizationName}</p>
                 </div>
 
-                <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase">
+                <div className="p-3 bg-wash border border-line rounded-xl">
+                  <span className="text-[13px] font-mono text-soft">
                     Session Attendance Audit
                   </span>
-                  <p className="text-sm font-semibold text-emerald-300 mt-0.5">
+                  <p className="text-sm font-semibold text-brand mt-0.5">
                     {result.cert.sessionsAttendedCount} of {result.cert.totalSessionsCount} Sessions ({result.cert.attendancePercentage}%)
                   </p>
-                  <p className="text-[11px] text-slate-400">Exceeds completion requirements</p>
+                  <p className="text-[13px] text-soft">Exceeds completion requirements</p>
                 </div>
               </div>
 
               {/* Issuer metadata */}
-              <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+              <div className="p-3 bg-wash border border-line rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                 <div>
-                  <p className="text-slate-300 font-medium">Issued by: {result.cert.issuerName}</p>
-                  <p className="text-[11px] text-slate-500">{result.cert.issuerDesignation}</p>
+                  <p className="text-ink font-medium">Issued by: {result.cert.issuerName}</p>
+                  <p className="text-[13px] text-soft">{result.cert.issuerDesignation}</p>
                 </div>
-                <div className="text-right text-[11px] text-slate-400">
+                <div className="text-right text-[13px] text-soft">
                   <span>Issued on: {formatDate(result.cert.issueDate)}</span>
                 </div>
               </div>
 
               {/* Organizer Revocation Control */}
               {currentUser?.role === 'ORGANIZER' && (
-                <div className="pt-3 border-t border-slate-800 flex justify-end">
+                <div className="pt-3 border-t border-line flex justify-end">
                   <button
                     onClick={() => setRevokeModalOpen(true)}
-                    className="text-xs text-rose-400 hover:text-rose-300 underline"
+                    className="text-sm text-bad hover:text-bad underline"
                   >
                     Revoke this certificate (Organizer Action)
                   </button>
@@ -239,30 +239,30 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
           )}
 
           {result.status === 'REVOKED' && (
-            <div className="bg-rose-950/40 border border-rose-600/80 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="bg-bad-soft border border-bad-line rounded-2xl p-6 space-y-4">
               <div className="flex items-center gap-3">
-                <ShieldAlert className="w-8 h-8 text-rose-400 shrink-0" />
+                <ShieldAlert className="w-8 h-8 text-bad shrink-0" />
                 <div>
-                  <h3 className="text-base font-bold text-rose-200">
+                  <h3 className="text-base font-bold text-bad">
                     CERTIFICATE REVOKED BY ORGANIZER
                   </h3>
-                  <p className="text-xs text-rose-300/80 mt-0.5">
+                  <p className="text-sm text-bad mt-0.5">
                     This certificate credential was formally revoked and is no longer valid.
                   </p>
                 </div>
               </div>
 
               {result.cert && (
-                <div className="p-3 bg-slate-950 border border-rose-800/40 rounded-xl text-xs space-y-1">
-                  <p className="text-slate-300">
-                    <span className="text-slate-500">Certificate ID:</span> {result.cert.certificateNumber}
+                <div className="p-3 bg-wash border border-bad-line rounded-xl text-sm space-y-1">
+                  <p className="text-ink">
+                    <span className="text-soft">Certificate ID:</span> {result.cert.certificateNumber}
                   </p>
-                  <p className="text-slate-300">
-                    <span className="text-slate-500">Participant:</span> {result.cert.participantName}
+                  <p className="text-ink">
+                    <span className="text-soft">Participant:</span> {result.cert.participantName}
                   </p>
-                  <p className="text-slate-300">
-                    <span className="text-slate-500">Revocation Reason:</span>{' '}
-                    <span className="text-rose-400 font-medium">
+                  <p className="text-ink">
+                    <span className="text-soft">Revocation Reason:</span>{''}
+                    <span className="text-bad font-medium">
                       {result.cert.revocationReason || 'Violation of event requirements'}
                     </span>
                   </p>
@@ -272,12 +272,12 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
           )}
 
           {result.status === 'INVALID' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-3">
-              <div className="inline-flex p-3 rounded-full bg-slate-800 text-slate-400">
-                <AlertTriangle className="w-6 h-6 text-amber-400" />
+            <div className="bg-white border border-line rounded-2xl p-8 text-center space-y-3">
+              <div className="inline-flex p-3 rounded-full bg-tint text-soft">
+                <AlertTriangle className="w-6 h-6 text-warn" />
               </div>
-              <h3 className="text-sm font-semibold text-white">No Certificate Record Found</h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <h3 className="text-sm font-semibold text-ink">No Certificate Record Found</h3>
+              <p className="text-sm text-soft max-w-sm mx-auto">
                 No certificate matches identifier &quot;{lookupId}&quot;. Please double check the ID from your digital pass or QR scan.
               </p>
             </div>
@@ -287,10 +287,10 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
 
       {/* REVOKE MODAL */}
       {revokeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-md w-full space-y-4">
-            <h3 className="text-sm font-semibold text-white">Revoke Certificate</h3>
-            <p className="text-xs text-slate-400">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60">
+          <div className="bg-white border border-line rounded-xl p-5 max-w-md w-full space-y-4">
+            <h3 className="text-sm font-semibold text-ink">Revoke Certificate</h3>
+            <p className="text-sm text-soft">
               Revocation is recorded in the permanent audit trail. Please provide the reason.
             </p>
             <textarea
@@ -299,19 +299,19 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
               value={revokeReason}
               onChange={(e) => setRevokeReason(e.target.value)}
               placeholder="e.g. Audit revealed attendee missed afternoon session block..."
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white"
+              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-sm text-ink"
             />
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setRevokeModalOpen(false)}
-                className="px-3 py-1.5 text-xs text-slate-400 bg-slate-800 rounded"
+                className="px-3 py-1.5 text-sm text-soft bg-tint rounded"
               >
                 Cancel
               </button>
               <button
                 onClick={handleRevoke}
                 disabled={!revokeReason}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-40 rounded"
+                className="px-4 py-1.5 text-sm font-semibold text-ink bg-bad hover:bg-bad disabled:opacity-40 rounded"
               >
                 Confirm Revocation
               </button>

@@ -41,6 +41,11 @@ export function formatCurrency(amount: number): string {
 }
 
 export function getStatusColor(status: string): { bg: string; text: string; border: string } {
+  const good = { bg: 'bg-good-soft', text: 'text-good', border: 'border-transparent' };
+  const warn = { bg: 'bg-warn-soft', text: 'text-warn', border: 'border-transparent' };
+  const bad = { bg: 'bg-bad-soft', text: 'text-bad', border: 'border-transparent' };
+  const info = { bg: 'bg-brand-soft', text: 'text-brand-deep', border: 'border-transparent' };
+  const plain = { bg: 'bg-tint', text: 'text-ink', border: 'border-transparent' };
   switch (status) {
     case 'PUBLISHED':
     case 'APPROVED':
@@ -48,25 +53,21 @@ export function getStatusColor(status: string): { bg: string; text: string; bord
     case 'RE_ENTERED':
     case 'VALID':
     case 'PRESENT':
-      return { bg: 'bg-emerald-950/60', text: 'text-emerald-400', border: 'border-emerald-700/50' };
+    case 'REGISTRATION_OPEN':
+      return good;
     case 'PENDING':
     case 'WAITLISTED':
-    case 'REGISTRATION_OPEN':
     case 'ONGOING':
-      return { bg: 'bg-amber-950/60', text: 'text-amber-400', border: 'border-amber-700/50' };
-    case 'DRAFT':
-    case 'NOT_CHECKED_IN':
-      return { bg: 'bg-slate-800/80', text: 'text-slate-300', border: 'border-slate-700' };
+      return warn;
     case 'CHECKED_OUT':
-      return { bg: 'bg-blue-950/60', text: 'text-blue-400', border: 'border-blue-700/50' };
+    case 'COMPLETED':
+      return info;
     case 'REJECTED':
     case 'CANCELLED':
     case 'REVOKED':
     case 'ABSENT':
-      return { bg: 'bg-rose-950/60', text: 'text-rose-400', border: 'border-rose-700/50' };
-    case 'COMPLETED':
-      return { bg: 'bg-cyan-950/60', text: 'text-cyan-400', border: 'border-cyan-700/50' };
+      return bad;
     default:
-      return { bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-700' };
+      return plain;
   }
 }

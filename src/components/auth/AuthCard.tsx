@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers } from 'lucide-react';
+import { Mascot } from '../mascot/Mascot';
 
 interface AuthCardProps {
   title: string;
@@ -9,20 +9,15 @@ interface AuthCardProps {
 }
 
 export const AuthCard: React.FC<AuthCardProps> = ({ title, subtitle, children, footer }) => (
-  <div className="flex-1 flex items-start sm:items-center justify-center px-4 py-12 sm:py-20">
+  <div className="flex-1 bg-sun flex items-start sm:items-center justify-center px-4 pt-2 pb-12 sm:py-12">
     <div className="w-full max-w-md">
-      <div className="flex items-center gap-2.5 mb-6 justify-center">
-        <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-          <Layers className="w-5 h-5" />
-        </div>
-        <span className="font-bold text-lg tracking-tight text-white">EasyBook</span>
+      <Mascot className="w-40 mx-auto -mb-5" />
+      <div className="relative bg-white rounded-3xl p-6 sm:p-8">
+        <h1 className="text-3xl font-extrabold leading-tight">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-soft">{subtitle}</p>}
+        <div className="mt-5">{children}</div>
       </div>
-      <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
-        <h1 className="text-xl font-bold text-white">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
-        <div className="mt-6">{children}</div>
-      </div>
-      {footer && <div className="mt-6 text-center text-sm text-slate-400">{footer}</div>}
+      {footer && <div className="mt-5 text-center [&_a]:text-ink [&_a]:font-semibold [&_a]:underline [&_a]:underline-offset-4">{footer}</div>}
     </div>
   </div>
 );
@@ -34,19 +29,19 @@ interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 export const AuthField: React.FC<FieldProps> = ({ label, hint, id, ...rest }) => (
   <label htmlFor={id} className="block">
-    <span className="block text-xs font-medium text-slate-300 mb-1.5">{label}</span>
+    <span className="block font-medium mb-1">{label}</span>
     <input
       id={id}
       {...rest}
-      className="w-full px-3 py-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 disabled:opacity-60"
+      className="field"
     />
-    {hint && <span className="block mt-1 text-[11px] text-slate-500">{hint}</span>}
+    {hint && <span className="block mt-1 text-[13px] text-soft">{hint}</span>}
   </label>
 );
 
 export const AuthError: React.FC<{ message: string | null }> = ({ message }) =>
   message ? (
-    <div role="alert" className="px-3 py-2.5 text-sm text-red-300 bg-red-950/40 border border-red-900/60 rounded-lg">
+    <div role="alert" className="px-3 py-2.5 text-sm text-bad bg-bad-soft border border-bad-line rounded-xl">
       {message}
     </div>
   ) : null;
@@ -55,7 +50,7 @@ export const AuthSubmit: React.FC<{ busy: boolean; children: React.ReactNode }> 
   <button
     type="submit"
     disabled={busy}
-    className="w-full px-4 py-2.5 text-sm font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 disabled:cursor-not-allowed rounded-lg transition-colors"
+    className="btn btn-primary w-full"
   >
     {children}
   </button>

@@ -61,7 +61,7 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
+    <div className="min-h-dvh flex flex-col bg-white text-ink selection:bg-sun">
       <LegacyHashRedirect />
       <Navbar openCreateModal={() => openWizard()} />
 
