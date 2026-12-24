@@ -1,152 +1,89 @@
-import {
-  collection,
-  doc,
-  getDocs,
-  getDoc,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../config/firebase';
-import { EventItem, EventStatus } from '../types';
-import { INITIAL_EVENTS } from './seedData';
+import { AttendanceBlock, EventItem, EventStatus, TicketType, UserProfile } from '../types';
+import { fetchTicketsForEvent } from './bookingService';
+import { clean, fetchWhere } from './firestoreUtils';
 
-const LOCAL_STORAGE_KEY = 'easybook_events_store';
+/** Statuses the security rules let everyone read; everything except DRAFT. */
+const PUBLIC_STATUSES: EventStatus[] = [
+  'PUBLISHED',
+  'REGISTRATION_OPEN',
+  'REGISTRATION_CLOSED',
+  'ONGOING',
+  'COMPLETED',
+  'CANCELLED',
+];
 
-function getLocalStoredEvents(): EventItem[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_EVENTS;
+const newestFirst = (a: EventItem, b: EventItem) => b.createdAt.localeCompare(a.createdAt);
+
+/** Events shown in the public catalog. */
+export async function fetchPublicEvents(): Promise<EventItem[]> {
+  const snap = await getDocs(query(collection(db, 'events'), where('publishedStatus', 'in', PUBLIC_STATUSES)));
+  return snap.docs.map((d) => d.data() as EventItem).sort(newestFirst);
 }
 
-function saveLocalEvents(events: EventItem[]) {
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(events));
-}
-
-export async function fetchAllEvents(): Promise<EventItem[]> {
-  try {
-    const snap = await getDocs(collection(db, 'events'));
-    if (!snap.empty) {
-      const list: EventItem[] = [];
-      snap.forEach((d) => list.push(d.data() as EventItem));
-      // Save locally
-      saveLocalEvents(list);
-      return list;
-    }
-  } catch (err) {
-    console.warn('Firestore fetch notice, using localized storage:', err);
-  }
-
-  // Fallback to local storage or seed
-  const local = getLocalStoredEvents();
-  // Ensure seed is initialized if empty
-  if (local.length === 0) {
-    saveLocalEvents(INITIAL_EVENTS);
-    return INITIAL_EVENTS;
-  }
-  return local;
+/** Events the user runs, drafts included: their own, or every event for an admin. */
+export async function fetchManagedEvents(user: UserProfile): Promise<EventItem[]> {
+  const events =
+    user.role === 'ADMIN'
+      ? (await getDocs(collection(db, 'events'))).docs.map((d) => d.data() as EventItem)
+      : await fetchWhere<EventItem>('events', 'organizerId', user.id);
+  return events.sort(newestFirst);
 }
 
 export async function getEventById(eventId: string): Promise<EventItem | null> {
-  try {
-    const snap = await getDoc(doc(db, 'events', eventId));
-    if (snap.exists()) {
-      return snap.data() as EventItem;
-    }
-  } catch (err) {
-    console.warn('Firestore getEventById notice:', err);
-  }
-
-  const all = getLocalStoredEvents();
-  return all.find((e) => e.id === eventId) || null;
+  const snap = await getDoc(doc(db, 'events', eventId));
+  return snap.exists() ? (snap.data() as EventItem) : null;
 }
 
-export async function createEvent(eventData: Omit<EventItem, 'id' | 'createdAt' | 'updatedAt' | 'registeredCount' | 'checkedInCount'>): Promise<EventItem> {
-  const newId = `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+export async function createEvent(
+  eventData: Omit<EventItem, 'id' | 'createdAt' | 'updatedAt' | 'registeredCount' | 'checkedInCount'>
+): Promise<EventItem> {
+  const ref = doc(collection(db, 'events'));
   const now = new Date().toISOString();
-
   const newEvent: EventItem = {
     ...eventData,
-    id: newId,
+    id: ref.id,
     registeredCount: 0,
     checkedInCount: 0,
     createdAt: now,
     updatedAt: now,
   };
-
-  try {
-    await setDoc(doc(db, 'events', newId), newEvent);
-  } catch (e) {
-    console.warn('Firestore write warning:', e);
-  }
-
-  const all = getLocalStoredEvents();
-  const updated = [newEvent, ...all];
-  saveLocalEvents(updated);
-
+  await setDoc(ref, clean(newEvent));
   return newEvent;
 }
 
-export async function updateEvent(eventId: string, partial: Partial<EventItem>): Promise<EventItem> {
-  const now = new Date().toISOString();
-  const all = getLocalStoredEvents();
-  const index = all.findIndex((e) => e.id === eventId);
-  if (index === -1) throw new Error('Event not found');
+/** Copies an event as a draft, with its tickets and attendance blocks but none of its registrations. */
+export async function duplicateEvent(source: EventItem, newOrganizerId: string): Promise<EventItem> {
+  const [tickets, blocks] = await Promise.all([
+    fetchTicketsForEvent(source.id),
+    fetchWhere<AttendanceBlock>('attendanceBlocks', 'eventId', source.id),
+  ]);
 
-  const updated: EventItem = {
-    ...all[index],
-    ...partial,
-    updatedAt: now,
-  };
-
-  all[index] = updated;
-  saveLocalEvents(all);
-
-  try {
-    await updateDoc(doc(db, 'events', eventId), { ...partial, updatedAt: now });
-  } catch (e) {
-    console.warn('Firestore update warning:', e);
-  }
-
-  return updated;
-}
-
-export async function duplicateEvent(sourceEventId: string, newOrganizerId: string): Promise<EventItem> {
-  const source = await getEventById(sourceEventId);
-  if (!source) throw new Error('Source event not found');
-
-  const newId = `evt_dup_${Date.now()}`;
-  const now = new Date().toISOString();
-
-  const cloned: EventItem = {
-    ...source,
-    id: newId,
+  // waitlistSeq is a server-kept counter on the source document; a copy starts without one.
+  const { waitlistSeq: _waitlistSeq, ...settings } = source as EventItem & { waitlistSeq?: number };
+  const cloned = await createEvent({
+    ...settings,
     organizerId: newOrganizerId,
     name: `${source.name} (Copy)`,
     slug: `${source.slug}-copy-${Date.now().toString().slice(-4)}`,
     publishedStatus: 'DRAFT',
-    registeredCount: 0,
-    checkedInCount: 0,
-    createdAt: now,
-    updatedAt: now,
-  };
+  });
 
-  try {
-    await setDoc(doc(db, 'events', newId), cloned);
-  } catch (e) {
-    console.warn('Firestore duplicate warning:', e);
-  }
-
-  const all = getLocalStoredEvents();
-  const updated = [cloned, ...all];
-  saveLocalEvents(updated);
-
+  const batch = writeBatch(db);
+  tickets.forEach((t) => {
+    const { waitlistCount: _waitlistCount, ...ticket } = t as TicketType & { waitlistCount?: number };
+    const ref = doc(collection(db, 'tickets'));
+    batch.set(ref, clean({ ...ticket, id: ref.id, eventId: cloned.id, soldCount: 0 }));
+  });
+  blocks.forEach((b) => {
+    const ref = doc(collection(db, 'attendanceBlocks'));
+    batch.set(ref, clean({ ...b, id: ref.id, eventId: cloned.id, isActive: b.order === 1, isClosed: false, totalPresent: 0 }));
+  });
+  await batch.commit();
   return cloned;
 }
 
-export async function changeEventStatus(eventId: string, status: EventStatus): Promise<EventItem> {
-  return updateEvent(eventId, { publishedStatus: status });
+export async function changeEventStatus(eventId: string, status: EventStatus): Promise<void> {
+  await updateDoc(doc(db, 'events', eventId), { publishedStatus: status, updatedAt: new Date().toISOString() });
 }

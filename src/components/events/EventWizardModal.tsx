@@ -16,9 +16,10 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { EventItem, TicketType } from '../../types';
-import { createEvent } from '../../services/eventService';
+import { changeEventStatus, createEvent } from '../../services/eventService';
 import { createTicket } from '../../services/bookingService';
 import { createAttendanceBlock } from '../../services/attendanceService';
+import { describeFirestoreError } from '../../services/firestoreUtils';
 import { useAuth } from '../../context/AuthContext';
 
 interface EventWizardModalProps {
@@ -27,45 +28,51 @@ interface EventWizardModalProps {
   onEventCreated: (event: EventItem) => void;
 }
 
+/** Local calendar date `days` from today, as the date input expects it. */
+function daysFromNow(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   isOpen,
   onClose,
   onEventCreated,
 }) => {
+  const [errorMsg, setErrorMsg] = useState<string>('');
   const { currentUser, currentOrg } = useAuth();
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   // Form State
-  const [name, setName] = useState('NextGen Hackathon & Maker Expo 2026');
-  const [description, setDescription] = useState(
-    'A 24-hour hands-on prototyping event bringing together designers, builders, and engineers to build solutions for real-world civic and industrial challenges.'
-  );
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Hackathon & Competitions');
   const [banner, setBanner] = useState(
     'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1600&q=80'
   );
 
-  const [date, setDate] = useState('2026-11-20');
+  const [date, setDate] = useState(() => daysFromNow(7));
   const [startTime, setStartTime] = useState('09:00 AM');
   const [endTime, setEndTime] = useState('06:00 PM');
   const [timezone, setTimezone] = useState('Asia/Kolkata (IST)');
-  const [venue, setVenue] = useState('Main Campus Innovation Center');
-  const [location, setLocation] = useState('Bangalore, India');
+  const [venue, setVenue] = useState('');
+  const [location, setLocation] = useState('');
   const [eventMode, setEventMode] = useState<'IN_PERSON' | 'ONLINE' | 'HYBRID'>('IN_PERSON');
 
   const [capacity, setCapacity] = useState<number>(200);
-  const [registrationDeadline, setRegistrationDeadline] = useState('2026-11-18T23:59');
+  const [registrationDeadline, setRegistrationDeadline] = useState(() => `${daysFromNow(6)}T23:59`);
   const [approvalRequired, setApprovalRequired] = useState(true);
   const [waitlistEnabled, setWaitlistEnabled] = useState(true);
-  const [isTeamEvent, setIsTeamEvent] = useState(true);
+  const [isTeamEvent, setIsTeamEvent] = useState(false);
   const [minTeamSize, setMinTeamSize] = useState(2);
   const [maxTeamSize, setMaxTeamSize] = useState(4);
 
   // Tickets
-  const [ticketName, setTicketName] = useState('Standard Team Registration Pass');
+  const [ticketName, setTicketName] = useState('General Admission');
   const [ticketPrice, setTicketPrice] = useState<number>(0); // Commission-free 0 INR
-  const [ticketCapacity, setTicketCapacity] = useState<number>(50);
+  const [ticketCapacity, setTicketCapacity] = useState<number>(200);
 
   // Attendance Blocks
   const [blocks, setBlocks] = useState<Array<{ title: string; startTime: string; endTime: string }>>([
@@ -121,6 +128,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   const handleFinish = async (publishImmediately: boolean) => {
     if (!name) return;
     setSubmitting(true);
+    setErrorMsg('');
     try {
       const slug = name
         .toLowerCase()
@@ -144,7 +152,8 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         location,
         eventMode,
         capacity,
-        publishedStatus: publishImmediately ? 'PUBLISHED' : 'DRAFT',
+        // Goes live below, once its ticket and sessions exist.
+        publishedStatus: 'DRAFT',
         isTeamEvent,
         minTeamSize: isTeamEvent ? minTeamSize : undefined,
         maxTeamSize: isTeamEvent ? maxTeamSize : undefined,
@@ -203,10 +212,13 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         );
       }
 
+      if (publishImmediately) await changeEventStatus(newEvt.id, 'REGISTRATION_OPEN');
+
       onEventCreated(newEvt);
       onClose();
     } catch (e) {
       console.error(e);
+      setErrorMsg(`The event was not fully saved. ${describeFirestoreError(e)}`);
     } finally {
       setSubmitting(false);
     }
@@ -220,6 +232,10 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
       subtitle={`Step ${currentStep} of 7 • Multi-Session Lifecycle Builder`}
       maxWidth="2xl"
     >
+      {errorMsg && (
+        <div className="mb-4 p-3 bg-rose-950/40 border border-rose-800/60 rounded-lg text-rose-300 text-xs">{errorMsg}</div>
+      )}
+
       {/* Wizard Progress Stepper */}
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-800 text-[11px] overflow-x-auto gap-2">
         {[
@@ -472,8 +488,8 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
                 className="rounded accent-emerald-500"
               />
               <div>
-                <p className="text-xs font-medium text-white">Automated Waitlist</p>
-                <p className="text-[10px] text-slate-400">Promotes when slots open</p>
+                <p className="text-xs font-medium text-white">Waitlist</p>
+                <p className="text-[10px] text-slate-400">Join when full; you promote people</p>
               </div>
             </label>
           </div>

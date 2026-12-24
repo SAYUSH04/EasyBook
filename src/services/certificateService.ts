@@ -245,6 +245,11 @@ export async function verifyCertificate(identifier: string): Promise<{
   return { found: true, certificate: cert, status: cert.status };
 }
 
+export async function getCertificateById(certId: string): Promise<CertificateRecord | null> {
+  const snap = await getDoc(doc(db, CERT_COLLECTION, certId));
+  return snap.exists() ? (snap.data() as CertificateRecord) : null;
+}
+
 export async function fetchCertificatesForEvent(eventId: string): Promise<CertificateRecord[]> {
   const certs = await fetchWhere<CertificateRecord>(CERT_COLLECTION, 'eventId', eventId);
   return certs.sort((a, b) => b.issueDate.localeCompare(a.issueDate));

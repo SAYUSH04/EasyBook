@@ -11,7 +11,8 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { EventItem, Registration } from '../../types';
-import { fetchAllEvents } from '../../services/eventService';
+import { fetchPublicEvents } from '../../services/eventService';
+import { describeFirestoreError } from '../../services/firestoreUtils';
 import { EventCard } from '../../components/events/EventCard';
 import { RegistrationModal } from '../../components/registration/RegistrationModal';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
@@ -34,6 +35,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
 }) => {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
 
@@ -60,10 +62,10 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    fetchAllEvents().then((evts) => {
-      setEvents(evts);
-      setLoading(false);
-    });
+    fetchPublicEvents()
+      .then(setEvents)
+      .catch((err) => setLoadError(describeFirestoreError(err)))
+      .finally(() => setLoading(false));
   }, []);
 
   const categories = Array.from(new Set(events.map((e) => e.category)));
@@ -164,6 +166,8 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
           <div className="py-20 text-center text-xs text-slate-500">
             Loading active operational events...
           </div>
+        ) : loadError ? (
+          <div className="py-20 text-center text-xs text-rose-300">Events could not be loaded. {loadError}</div>
         ) : filteredEvents.length === 0 ? (
           <div className="py-20 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl">
             <Calendar className="w-10 h-10 text-slate-600 mx-auto mb-2" />
@@ -253,9 +257,10 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
                   setViewingEvent(null);
                   setRegisteringEvent(toReg);
                 }}
-                className="flex items-center gap-1.5 px-4 py-2 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg shadow-xs"
+                disabled={viewingEvent.publishedStatus !== 'REGISTRATION_OPEN'}
+                className="flex items-center gap-1.5 px-4 py-2 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-xs"
               >
-                Register for Event
+                {viewingEvent.publishedStatus === 'REGISTRATION_OPEN' ? 'Register for Event' : 'Registration not open'}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -272,7 +277,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
           onSuccess={(reg) => {
             setIssuedPass({ reg, event: registeringEvent });
             // Refresh list count
-            fetchAllEvents().then((evts) => setEvents(evts));
+            fetchPublicEvents().then(setEvents).catch(console.error);
           }}
         />
       )}

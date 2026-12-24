@@ -31,7 +31,7 @@ import {
   AttendanceRecord,
 } from '../../types';
 import {
-  fetchAllEvents,
+  fetchManagedEvents,
   duplicateEvent,
   changeEventStatus,
 } from '../../services/eventService';
@@ -39,6 +39,7 @@ import {
   fetchRegistrationsForEvent,
   updateRegistrationStatus,
   promoteWaitlistedRegistration,
+  describeBookingError,
 } from '../../services/bookingService';
 import {
   fetchCertificatesForEvent,
@@ -88,7 +89,10 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const [comms, setComms] = useState<CommunicationLog[]>([]);
   const [blocks, setBlocks] = useState<AttendanceBlock[]>([]);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  /** Registration ids that meet the event's own certificate rule. */
+  const [eligibleIds, setEligibleIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>('');
 
   // Modals
   const [newStaffEmail, setNewStaffEmail] = useState('');
@@ -106,9 +110,11 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   const loadAll = async (targetId?: string) => {
+    if (!currentUser) return;
     setLoading(true);
+    setLoadError('');
     try {
-      const allEvts = await fetchAllEvents();
+      const allEvts = await fetchManagedEvents(currentUser);
       setEvents(allEvts);
 
       const activeId = targetId || selectedEventId || allEvts[0]?.id;
@@ -130,9 +136,16 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         setComms(cms);
         setBlocks(blks);
         setRecords(recs);
+
+        const activeEvent = allEvts.find((evt) => evt.id === activeId);
+        const results = activeEvent
+          ? await Promise.all(regs.map((r) => calculateEligibility(activeEvent, r, blks, recs)))
+          : [];
+        setEligibleIds(new Set(regs.filter((_, i) => results[i].isEligible).map((r) => r.id)));
       }
     } catch (e) {
       console.error(e);
+      setLoadError(describeFirestoreError(e));
     } finally {
       setLoading(false);
     }
@@ -147,41 +160,52 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const handleDuplicate = async () => {
     if (!currentEvent) return;
     try {
-      const cloned = await duplicateEvent(currentEvent.id, currentUser?.id || '');
+      const cloned = await duplicateEvent(currentEvent, currentUser?.id || '');
       await loadAll(cloned.id);
     } catch (e) {
       console.error(e);
+      alert(`Event not duplicated: ${describeFirestoreError(e)}`);
     }
   };
 
   const handleStatusChange = async (newStatus: any) => {
     if (!currentEvent) return;
-    await changeEventStatus(currentEvent.id, newStatus);
+    try {
+      await changeEventStatus(currentEvent.id, newStatus);
+    } catch (e) {
+      console.error(e);
+      alert(`Status not changed: ${describeFirestoreError(e)}`);
+    }
     await loadAll();
   };
 
-  const handleApproveRegistration = async (regId: string) => {
-    await updateRegistrationStatus(regId, 'APPROVED');
+  const reviewRegistration = async (regId: string, status: 'APPROVED' | 'REJECTED', reason?: string) => {
+    try {
+      await updateRegistrationStatus(regId, status, reason);
+    } catch (e) {
+      console.error(e);
+      alert(`Registration not changed: ${describeBookingError(e)}`);
+    }
     await loadAll();
   };
+
+  const handleApproveRegistration = (regId: string) => reviewRegistration(regId, 'APPROVED');
 
   const handleRejectRegistration = async (regId: string) => {
     const reason = prompt('Please specify rejection cause:');
-    if (reason) {
-      await updateRegistrationStatus(regId, 'REJECTED', reason);
-      await loadAll();
-    }
+    if (reason) await reviewRegistration(regId, 'REJECTED', reason);
   };
 
   const handlePromoteWaitlist = async () => {
     if (!currentEvent) return;
-    const promoted = await promoteWaitlistedRegistration(currentEvent.id);
-    if (promoted) {
-      alert(`Promoted ${promoted.attendeeName} to APPROVED!`);
-      await loadAll();
-    } else {
-      alert('No waitlisted registrations found.');
+    try {
+      const promotedName = await promoteWaitlistedRegistration(currentEvent.id);
+      alert(promotedName ? `Promoted ${promotedName} to APPROVED!` : 'No waitlisted registrations found.');
+    } catch (e) {
+      console.error(e);
+      alert(`Nobody promoted: ${describeBookingError(e)}`);
     }
+    await loadAll();
   };
 
   const handleIssueCertForReg = async (reg: Registration) => {
@@ -254,7 +278,8 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   };
 
   // Funnel analytics calculation
-  const totalRegistered = registrations.length;
+  // Rejected, cancelled and waitlisted people do not hold a seat.
+  const totalRegistered = registrations.filter((r) => r.status === 'APPROVED' || r.status === 'PENDING').length;
   const totalCheckedIn = registrations.filter((r) => r.physicalStatus !== 'NOT_CHECKED_IN').length;
   const attendedRequiredSessions = registrations.filter((r) => {
     const recs = records.filter((rec) => rec.registrationId === r.id && rec.status === 'PRESENT');
@@ -326,6 +351,15 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-3 bg-rose-950/40 border border-rose-800/60 rounded-lg text-rose-300 text-xs">
+          Workspace data could not be loaded. {loadError}
+        </div>
+      )}
+      {!loading && !loadError && !currentEvent && (
+        <div className="py-16 text-center text-xs text-slate-400">You have no events yet. Create one with New Event.</div>
+      )}
 
       {/* Main Workspace Navigation Tabs */}
       <div className="flex items-center gap-1 border-b border-slate-800 pb-2 overflow-x-auto text-xs">
@@ -403,7 +437,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                 Commission-Free Revenue
               </span>
               <p className="text-2xl font-bold font-mono text-white mt-1">
-                ₹{registrations.reduce((acc, r) => acc + (r.pricePaid || 0), 0).toLocaleString('en-IN')}
+                ₹{registrations.filter((r) => r.status === 'APPROVED').reduce((acc, r) => acc + (r.pricePaid || 0), 0).toLocaleString('en-IN')}
               </p>
               <p className="text-[11px] text-emerald-400 mt-1">
                 EasyBook Fee: ₹0 (100% Organizer)
@@ -457,7 +491,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
 
             <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-semibold text-white">Automated Waitlist Promotion</h4>
+                <h4 className="text-xs font-semibold text-white">Waitlist Promotion</h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   Promote highest-priority waitlisted candidate
                 </p>
@@ -631,7 +665,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                   );
                   const count = regRecords.length;
                   const total = blocks.length;
-                  const isEligible = total > 0 && count >= Math.min(total, 2);
+                  const isEligible = eligibleIds.has(reg.id);
                   const issuedCert = certificates.find((c) => c.registrationId === reg.id);
 
                   return (
@@ -871,7 +905,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
             <span className="text-xs font-medium text-slate-300 block">Change Lifecycle State:</span>
             <div className="flex flex-wrap gap-2">
               {(
-                ['DRAFT', 'PUBLISHED', 'REGISTRATION_OPEN', 'ONGOING', 'COMPLETED', 'CANCELLED'] as const
+                ['DRAFT', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'ONGOING', 'COMPLETED', 'CANCELLED'] as const
               ).map((st) => (
                 <button
                   key={st}
@@ -882,7 +916,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                       : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
                   }`}
                 >
-                  {st.replace('_', ' ')}
+                  {st.replace(/_/g, ' ')}
                 </button>
               ))}
             </div>

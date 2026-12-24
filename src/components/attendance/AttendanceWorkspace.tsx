@@ -125,8 +125,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
     setIsScanning(true);
     const actor = {
-      id: currentUser?.id || 'user_sayush_org',
-      name: currentUser?.name || 'Sayush Sunesh',
+      id: currentUser?.id || '',
+      name: currentUser?.name || '',
       role: currentUser?.role || 'ORGANIZER',
     };
 
@@ -145,8 +145,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
   // Block management
   const handleActivateBlock = async (blockId: string) => {
     const actor = {
-      id: currentUser?.id || 'user_sayush_org',
-      name: currentUser?.name || 'Sayush Sunesh',
+      id: currentUser?.id || '',
+      name: currentUser?.name || '',
       role: currentUser?.role || 'ORGANIZER',
     };
     try {
@@ -160,8 +160,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
 
   const handleCloseBlock = async (blockId: string) => {
     const actor = {
-      id: currentUser?.id || 'user_sayush_org',
-      name: currentUser?.name || 'Sayush Sunesh',
+      id: currentUser?.id || '',
+      name: currentUser?.name || '',
       role: currentUser?.role || 'ORGANIZER',
     };
     try {
@@ -177,8 +177,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
     e.preventDefault();
     if (!newBlockTitle) return;
     const actor = {
-      id: currentUser?.id || 'user_sayush_org',
-      name: currentUser?.name || 'Sayush Sunesh',
+      id: currentUser?.id || '',
+      name: currentUser?.name || '',
       role: currentUser?.role || 'ORGANIZER',
     };
     try {
@@ -199,8 +199,8 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
     if (!activeBlock) return;
 
     const actor = {
-      id: currentUser?.id || 'user_sayush_org',
-      name: currentUser?.name || 'Sayush Sunesh',
+      id: currentUser?.id || '',
+      name: currentUser?.name || '',
       role: currentUser?.role || 'ORGANIZER',
     };
 
@@ -395,7 +395,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                 Live QR Badge Scanner
               </h3>
               <p className="text-[11px] text-slate-400 mb-4">
-                Scan pass badges or simulated tokens. Automatic session block tagging & duplicate detection.
+                Scan pass badges with a handheld scanner, or type a booking ID. Automatic session block tagging & duplicate detection.
               </p>
 
               {/* Mode Selector (Auto / Check-out / Re-entry) */}
@@ -439,7 +439,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   value={scanInput}
                   onChange={(e) => setScanInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleExecuteScan()}
-                  placeholder="Paste QR payload, Booking ID (e.g. BK-SIH-901), or Registration ID"
+                  placeholder="Paste QR payload, Booking ID (e.g. BK-7KQ2M9XA), or Registration ID"
                   className="flex-1 px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white font-mono placeholder:font-sans focus:outline-none focus:border-emerald-500"
                 />
                 <button
@@ -454,7 +454,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
               {/* Quick Simulation Badge Chips */}
               <div className="mt-4 pt-3 border-t border-slate-800/80">
                 <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                  Test Attendees Quick-Scan
+                  Quick check-in (tap to check this person in)
                 </span>
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {registrations.slice(0, 4).map((reg) => (

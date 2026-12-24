@@ -126,10 +126,10 @@ export const EventCard: React.FC<EventCardProps> = ({
             ) : (
               <button
                 onClick={() => onRegister(event)}
-                disabled={event.publishedStatus === 'COMPLETED' || event.publishedStatus === 'CANCELLED'}
+                disabled={event.publishedStatus !== 'REGISTRATION_OPEN'}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors shadow-xs"
               >
-                Register
+                {event.publishedStatus === 'REGISTRATION_OPEN' ? 'Register' : 'Registration not open'}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             )}

@@ -12,9 +12,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Registration, EventItem, CertificateRecord } from '../../types';
-import { fetchRegistrationsForEvent } from '../../services/bookingService';
-import { fetchAllEvents } from '../../services/eventService';
-import { fetchCertificatesForEvent } from '../../services/certificateService';
+import { fetchRegistrationsForUser } from '../../services/bookingService';
+import { getEventById } from '../../services/eventService';
+import { getCertificateById } from '../../services/certificateService';
+import { describeFirestoreError } from '../../services/firestoreUtils';
 import { generateCertificatePDF } from '../../utils/certificatePdf';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
 import { Badge } from '../../components/common/Badge';
@@ -28,6 +29,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
   const [eventsMap, setEventsMap] = useState<Record<string, EventItem>>({});
   const [certs, setCerts] = useState<CertificateRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>('');
 
   // Selected pass for modal
   const [activePass, setActivePass] = useState<{
@@ -37,36 +39,24 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
 
   useEffect(() => {
     async function loadAttendeeData() {
+      if (!currentUser) return;
       setLoading(true);
+      setLoadError('');
       try {
-        const allEvts = await fetchAllEvents();
-        const map: Record<string, EventItem> = {};
-        allEvts.forEach((e) => (map[e.id] = e));
-        setEventsMap(map);
-
-        // Fetch registrations across events
-        const allRegs: Registration[] = [];
-        const allCerts: CertificateRecord[] = [];
-
-        for (const evt of allEvts) {
-          const regs = await fetchRegistrationsForEvent(evt.id);
-          const evtCerts = await fetchCertificatesForEvent(evt.id);
-          allRegs.push(...regs);
-          allCerts.push(...evtCerts);
-        }
-
-        // Only the signed-in user's own registrations and certificates.
-        const userRegs = allRegs.filter(
-          (r) =>
-            (!!currentUser?.id && r.userId === currentUser.id) ||
-            (!!currentUser?.email && r.attendeeEmail.toLowerCase() === currentUser.email.toLowerCase())
-        );
-
-        const userRegIds = new Set(userRegs.map((r) => r.id));
-        setRegistrations(userRegs);
-        setCerts(allCerts.filter((c) => userRegIds.has(c.registrationId)));
+        const regs = await fetchRegistrationsForUser(currentUser.id);
+        const eventIds = [...new Set(regs.map((r) => r.eventId))];
+        const certIds = regs.flatMap((r) => (r.certificateId ? [r.certificateId] : []));
+        const [events, certificates] = await Promise.all([
+          // An event moved back to draft is unreadable here; the pass still lists without it.
+          Promise.all(eventIds.map((id) => getEventById(id).catch(() => null))),
+          Promise.all(certIds.map(getCertificateById)),
+        ]);
+        setEventsMap(Object.fromEntries(events.flatMap((e) => (e ? [[e.id, e]] : []))));
+        setCerts(certificates.filter((c) => c !== null));
+        setRegistrations(regs);
       } catch (e) {
         console.error(e);
+        setLoadError(describeFirestoreError(e));
       } finally {
         setLoading(false);
       }
@@ -111,6 +101,8 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
         <div className="py-16 text-center text-xs text-slate-500">
           Loading your active passes and credentials...
         </div>
+      ) : loadError ? (
+        <div className="py-16 text-center text-xs text-rose-300">Your passes could not be loaded. {loadError}</div>
       ) : registrations.length === 0 ? (
         <div className="py-16 text-center bg-slate-900 border border-dashed border-slate-800 rounded-xl my-6">
           <QrCode className="w-10 h-10 text-slate-600 mx-auto mb-2" />
@@ -150,7 +142,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
                   </div>
 
                   <h3 className="text-base font-semibold text-white">
-                    {evt?.name || 'Smart India Hackathon 2026'}
+                    {evt?.name || 'Event no longer available'}
                   </h3>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
@@ -160,7 +152,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
                     </span>
                     <span className="flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-slate-500" />
-                      {evt?.venue || 'Campus Auditorium'}
+                      {evt?.venue || '—'}
                     </span>
                     <span className="text-slate-300 font-medium">Ticket: {reg.ticketName}</span>
                   </div>
@@ -170,7 +162,8 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
                 <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-end">
                   <button
                     onClick={() => setActivePass({ reg, event: evt })}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
+                    disabled={!evt}
+                    className="disabled:opacity-40 flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors"
                   >
                     <QrCode className="w-3.5 h-3.5 text-emerald-400" />
                     Open Digital Pass
@@ -200,7 +193,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
           registration={activePass.reg}
           event={activePass.event}
           onOpenCertificate={() => {
-            const cert = certs.find((c) => c.registrationId === activePass.reg.id);
+            const cert = certs.find((c) => c.registrationId === activePass.reg.id && c.status === 'VALID');
             if (cert) handleDownloadCert(cert);
           }}
         />

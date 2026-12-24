@@ -110,11 +110,6 @@ service cloud.firestore {
       ]);
     }
 
-    function canReviewRegistrations(eventId) {
-      return hasFullEventAccess(eventId)
-        || staffHas(eventId, ['APPROVE_REGISTRATION', 'REJECT_REGISTRATION']);
-    }
-
     function canCheckIn(eventId) {
       return hasFullEventAccess(eventId)
         || staffHas(eventId, ['CHECK_IN', 'CHECK_OUT', 'RE_ENTRY', 'QR_SCAN']);
@@ -190,10 +185,13 @@ service cloud.firestore {
 
       allow create: if isOrganizerRole()
         && request.resource.data.organizerId == uid()
-        && request.resource.data.id == eventId;
+        && request.resource.data.id == eventId
+        && request.resource.data.get('registeredCount', 0) == 0
+        && !('waitlistSeq' in request.resource.data);
 
+      // Seat counters are kept by the booking Cloud Functions.
       allow update: if canManageEvent(eventId)
-        && unchanged(['id', 'organizerId', 'createdAt']);
+        && unchanged(['id', 'organizerId', 'createdAt', 'registeredCount', 'waitlistSeq']);
 
       allow delete: if isAdmin() || isEventOwner(eventId);
     }
@@ -203,18 +201,22 @@ service cloud.firestore {
     // =========================================================
     match /tickets/{ticketId} {
       allow read: if true;
-      allow create: if canManageEvent(request.resource.data.eventId);
+      // Seat counters are kept by the booking Cloud Functions.
+      allow create: if canManageEvent(request.resource.data.eventId)
+        && request.resource.data.get('soldCount', 0) == 0
+        && !('waitlistCount' in request.resource.data);
       allow update: if canManageEvent(resource.data.eventId)
-        && unchanged(['eventId']);
+        && unchanged(['eventId', 'soldCount', 'waitlistCount']);
       allow delete: if canManageEvent(resource.data.eventId);
     }
 
     // =========================================================
     // registrations
-    // - Attendee creates their own, in an initial state only.
-    // - Attendee may read theirs and cancel it.
-    // - Registration staff approve/reject; check-in staff change
-    //   physical status; full-access roles do the rest.
+    // - Created, approved, rejected, cancelled and promoted only by the
+    //   booking Cloud Functions, which count seats in a transaction.
+    // - Attendee may read theirs.
+    // - Check-in staff change physical status; event managers change
+    //   certificate fields; full-access roles do the rest.
     // =========================================================
     match /registrations/{regId} {
       function regEventId() {
@@ -224,34 +226,7 @@ service cloud.firestore {
       allow read: if (signedIn() && resource.data.get('userId', null) == uid())
         || canViewRegistrations(resource.data.eventId);
 
-      allow create: if signedIn()
-        && request.resource.data.id == regId
-        && request.resource.data.userId == uid()
-        && eventExists(request.resource.data.eventId)
-        && eventData(request.resource.data.eventId).publishedStatus == 'REGISTRATION_OPEN'
-        && (
-          request.resource.data.status in ['PENDING', 'WAITLISTED']
-          || (request.resource.data.status == 'APPROVED'
-              && eventData(request.resource.data.eventId).approvalRequired == false)
-        )
-        && request.resource.data.physicalStatus == 'NOT_CHECKED_IN'
-        && request.resource.data.get('certificateEligible', false) == false
-        && request.resource.data.get('certificateIssued', false) == false
-        && !('certificateId' in request.resource.data)
-        && !('checkedInAt' in request.resource.data)
-        && !('rejectionReason' in request.resource.data)
-        // The signed QR pass is set only by the issuePassToken Cloud Function.
-        && request.resource.data.get('qrPayload', '') == ''
-        && !('qrIssuedAt' in request.resource.data);
-
-      // Attendee cancels their own registration.
-      allow update: if signedIn() && resource.data.get('userId', null) == uid()
-        && request.resource.data.status == 'CANCELLED'
-        && onlyChanges(['status', 'updatedAt']);
-
-      // Registration staff: approval workflow fields only.
-      allow update: if canReviewRegistrations(regEventId())
-        && onlyChanges(['status', 'rejectionReason', 'waitlistNumber', 'updatedAt']);
+      allow create, delete: if false;
 
       // Check-in staff: physical status fields only.
       allow update: if canCheckIn(regEventId())
@@ -261,11 +236,12 @@ service cloud.firestore {
       allow update: if canManageEvent(regEventId())
         && onlyChanges(['certificateEligible', 'certificateIssued', 'certificateId', 'updatedAt']);
 
-      // Full-access roles: anything except identity links and the server-issued pass.
+      // Full-access roles: anything except identity links, the seat and the server-issued pass.
       allow update: if hasFullEventAccess(regEventId())
-        && unchanged(['id', 'eventId', 'userId', 'bookingId', 'qrPayload', 'qrIssuedAt']);
-
-      allow delete: if hasFullEventAccess(regEventId());
+        && unchanged([
+          'id', 'eventId', 'userId', 'bookingId', 'qrPayload', 'qrIssuedAt',
+          'ticketId', 'pricePaid', 'status', 'waitlistNumber'
+        ]);
     }
 
     // =========================================================

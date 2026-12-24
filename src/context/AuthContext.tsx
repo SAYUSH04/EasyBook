@@ -119,8 +119,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    // Clear the old demo profile left over from the prototype.
-    localStorage.removeItem('easybook_active_profile');
+    // Clear the demo data the prototype kept in the browser.
+    ['active_profile', 'events_store', 'tickets_store', 'registrations_store'].forEach((key) =>
+      localStorage.removeItem(`easybook_${key}`)
+    );
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);

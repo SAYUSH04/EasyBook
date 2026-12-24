@@ -49,6 +49,8 @@ const VerifyRoute: React.FC = () => {
 const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  // Bumped when an event is created, so an open workspace reloads and shows it.
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
   const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
   const canCreateEvents = !!currentUser && (ORGANIZER_ROLES as readonly string[]).includes(currentUser.role);
 
@@ -97,7 +99,7 @@ const AppShell: React.FC = () => {
 
           {/* Organizers and admins */}
           <Route element={<ProtectedRoute roles={[...ORGANIZER_ROLES]} />}>
-            <Route path="/organizer/*" element={<OrganizerWorkspaceView onOpenCreateWizard={() => openWizard()} />} />
+            <Route path="/organizer/*" element={<OrganizerWorkspaceView key={workspaceVersion} onOpenCreateWizard={() => openWizard()} />} />
           </Route>
 
           <Route
@@ -109,11 +111,17 @@ const AppShell: React.FC = () => {
 
       <Footer />
 
-      <EventWizardModal
-        isOpen={isWizardOpen && canCreateEvents}
-        onClose={() => setIsWizardOpen(false)}
-        onEventCreated={() => navigate('/organizer')}
-      />
+      {/* Mounted per use, so each event starts from a fresh form with the signed-in user's details. */}
+      {isWizardOpen && canCreateEvents && (
+        <EventWizardModal
+          isOpen
+          onClose={() => setIsWizardOpen(false)}
+          onEventCreated={() => {
+            setWorkspaceVersion((v) => v + 1);
+            navigate('/organizer');
+          }}
+        />
+      )}
     </div>
   );
 };
