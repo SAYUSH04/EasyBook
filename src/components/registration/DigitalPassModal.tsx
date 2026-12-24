@@ -19,6 +19,14 @@ interface DigitalPassModalProps {
   justBooked?: boolean;
 }
 
+/** Why there is no code to show yet. Only an approved booking gets one, because the door turns the others away. */
+const NO_CODE: Record<string, { title: string; text: string }> = {
+  PENDING: { title: 'Waiting for the organizer', text: 'Your code appears here once they approve your booking.' },
+  WAITLISTED: { title: 'This event is full', text: 'Your code appears here if the organizer gives you a seat.' },
+  REJECTED: { title: 'The organizer declined this booking', text: '' },
+  CANCELLED: { title: 'This booking was cancelled', text: '' },
+};
+
 export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   isOpen,
   onClose,
@@ -30,8 +38,10 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   const [qrUrl, setQrUrl] = useState<string>('');
   const [passError, setPassError] = useState<string>('');
 
+  const noCode = registration ? NO_CODE[registration.status] : undefined;
+
   useEffect(() => {
-    if (!registration || !isOpen) return;
+    if (!registration || !isOpen || noCode) return;
     let cancelled = false;
     setQrUrl('');
     setPassError('');
@@ -85,22 +95,35 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
           </div>
         )}
 
-        <div className="text-center">
-          <div className="mx-auto w-full max-w-64 aspect-square flex items-center justify-center">
-            {qrUrl ? (
-              <img src={qrUrl} alt="Pass QR code" className="page-in w-full h-full object-contain" />
-            ) : passError ? (
-              <div className="px-3">
-                <p className="font-semibold text-bad">Your code isn't ready</p>
-                <p className="text-[15px]">{passError}</p>
-              </div>
-            ) : (
-              <p className="text-soft">Getting your code…</p>
+        {noCode ? (
+          <div className="p-4 bg-wash rounded-[10px]">
+            <p className="font-semibold">{noCode.title}</p>
+            {noCode.text && <p className="text-soft">{noCode.text}</p>}
+            {registration.status === 'WAITLISTED' && !!registration.waitlistNumber && (
+              <p className="text-soft">You are number {registration.waitlistNumber} on the waitlist.</p>
+            )}
+            {registration.status === 'REJECTED' && registration.rejectionReason && (
+              <p className="text-soft break-words">Reason: {registration.rejectionReason}</p>
             )}
           </div>
-          <p className="mt-1 font-semibold tabular-nums">{registration.bookingId}</p>
-          <p className="text-soft">Show this code at the door.</p>
-        </div>
+        ) : (
+          <div className="text-center">
+            <div className="mx-auto w-full max-w-64 aspect-square flex items-center justify-center">
+              {qrUrl ? (
+                <img src={qrUrl} alt="Pass QR code" className="page-in w-full h-full object-contain" />
+              ) : passError ? (
+                <div className="px-3">
+                  <p className="font-semibold text-bad">Your code isn't ready</p>
+                  <p className="text-[15px]">{passError}</p>
+                </div>
+              ) : (
+                <p className="text-soft">Getting your code…</p>
+              )}
+            </div>
+            <p className="mt-1 font-semibold tabular-nums">{registration.bookingId}</p>
+            <p className="text-soft">Show this code at the door.</p>
+          </div>
+        )}
 
         <dl className="divide-y divide-line border-y border-line [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:py-2.5 [&_dt]:text-soft [&_dd]:text-right [&_dd]:min-w-0">
           <div>
@@ -116,11 +139,15 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
             </div>
           )}
           <div>
+            <dt>Booking ID</dt>
+            <dd>{registration.bookingId}</dd>
+          </div>
+          <div>
             <dt>Ticket</dt>
             <dd>{registration.ticketName}</dd>
           </div>
           <div>
-            <dt>Booking</dt>
+            <dt>Status</dt>
             <dd>
               <Badge status={registration.status} />
             </dd>
@@ -139,28 +166,17 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
           </div>
         </dl>
 
-        {/* Certificate Eligibility banner if applicable */}
         {registration.certificateIssued && onOpenCertificate && (
-          <div className="p-3 bg-brand-soft rounded-[10px] flex items-center justify-between text-sm">
-            <div className="flex items-center gap-2">
-              <Award className="w-4 h-4 text-brand" />
-              <div>
-                <p className="font-semibold text-brand">Verified E-Certificate Available</p>
-                <p className="text-sm text-soft">Session attendance requirements verified.</p>
-              </div>
-            </div>
-            <button
-              onClick={onOpenCertificate}
-              className="px-2.5 py-1 text-sm font-semibold text-ink bg-brand hover:bg-brand-deep rounded transition-colors"
-            >
-              View Certificate
-            </button>
-          </div>
+          <button onClick={onOpenCertificate} className="btn btn-primary w-full">
+            <Award className="w-5 h-5" /> Download certificate
+          </button>
         )}
 
-        <button onClick={handlePrint} className="btn btn-quiet w-full">
-          <Printer className="w-5 h-5" /> Print or save
-        </button>
+        {!noCode && (
+          <button onClick={handlePrint} className="btn btn-quiet w-full">
+            <Printer className="w-5 h-5" /> Print or save
+          </button>
+        )}
       </div>
     </Modal>
   );

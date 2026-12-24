@@ -115,10 +115,16 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
                       {reg.paymentStatus === 'DUE' ? `Pay ${formatCurrency(reg.pricePaid)}` : 'Payment details'}
                     </button>
                   )}
-                  {!isUnpaid(reg) && (
+                  {(!isUnpaid(reg) || reg.status === 'WAITLISTED') && (
                     <button onClick={() => setActivePass({ reg, event: evt })} disabled={!evt} className="btn btn-soft">
-                      <QrCode className="w-[18px] h-[18px]" />
-                      Show pass
+                      {reg.status === 'APPROVED' ? (
+                        <>
+                          <QrCode className="w-[18px] h-[18px]" />
+                          Show pass
+                        </>
+                      ) : (
+                        'Details'
+                      )}
                     </button>
                   )}
                   {issuedCert && (

@@ -44,6 +44,8 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [teamName, setTeamName] = useState('');
   const [teamMembers, setTeamMembers] = useState<Array<{ name: string; email: string; phone?: string }>>([
     { name: currentUser?.name || '', email: currentUser?.email || '', phone: currentUser?.phone || '' },
+    // The smallest team the event allows, so nobody has to find out from an error.
+    ...Array.from({ length: Math.max(0, (event?.minTeamSize || 1) - 1) }, () => ({ name: '', email: '', phone: '' })),
   ]);
 
   // Custom fields answers
@@ -68,6 +70,10 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   if (!event) return null;
 
   const selectedTicket = tickets.find((t) => t.id === selectedTicketId) || tickets[0];
+
+  const full =
+    !!selectedTicket &&
+    (selectedTicket.soldCount >= selectedTicket.capacity || event.registeredCount >= event.capacity);
 
   const addTeamMember = () => {
     if (event.maxTeamSize && teamMembers.length >= event.maxTeamSize) return;
@@ -231,21 +237,21 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                 required
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                placeholder="e.g. CyberKnights"
+                aria-label="Team name"
                 className="field"
               />
             </div>
 
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between text-sm text-soft">
-                <span>Team Members</span>
+                <span>Members</span>
                 {(!event.maxTeamSize || teamMembers.length < event.maxTeamSize) && (
                   <button
                     type="button"
                     onClick={addTeamMember}
-                    className="flex items-center gap-1 text-brand hover:text-brand"
+                    className="flex items-center gap-1 text-brand min-h-11 font-semibold"
                   >
-                    <Plus className="w-3 h-3" /> Add Member
+                    <Plus className="w-3 h-3" /> Add member
                   </button>
                 )}
               </div>
@@ -256,7 +262,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Member Name"
+                    placeholder="Name"
                     value={m.name}
                     onChange={(e) => updateMember(idx, 'name', e.target.value)}
                     className="field flex-1 min-w-0"
@@ -273,7 +279,8 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     <button
                       type="button"
                       onClick={() => removeTeamMember(idx)}
-                      className="p-1 text-soft hover:text-bad"
+                      aria-label={`Remove member ${idx + 1}`}
+                      className="p-2 text-soft hover:text-bad"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -408,14 +415,18 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             <span className="text-xl font-semibold tabular-nums">{formatCurrency(selectedTicket?.price || 0)}</span>
           </div>
           <p className="mt-1 text-[15px] text-soft">
-            {selectedTicket?.price
+            {full
+              ? event.waitlistEnabled
+                ? 'This event is full. You pay nothing now, and the organizer can give you a seat if one frees up.'
+                : 'This ticket is sold out.'
+              : selectedTicket?.price
               ? 'Pay by UPI in the next step. Your seat is held for 30 minutes, and you get your pass once the organizer confirms your payment.'
               : event.approvalRequired
               ? 'The organizer reviews each booking before it is confirmed.'
               : 'You get your pass right away.'}
           </p>
-          <button type="submit" disabled={submitting || !selectedTicket} className="btn btn-primary w-full mt-4">
-            {submitting ? 'Booking…' : selectedTicket?.price ? 'Continue to payment' : 'Book my seat'}
+          <button type="submit" disabled={submitting || !selectedTicket || (full && !event.waitlistEnabled)} className="btn btn-primary w-full mt-4">
+            {submitting ? 'Booking…' : full ? (event.waitlistEnabled ? 'Join the waitlist' : 'Sold out') : selectedTicket?.price ? 'Continue to payment' : 'Book my seat'}
           </button>
         </div>
       </form>
