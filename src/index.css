@@ -32,13 +32,6 @@
   --color-bad: #b3213f;
   --color-bad-soft: #ffe3e8;
   --color-bad-line: #f5a9b8;
-
-  /* Ticket paper */
-  --color-paper-pink: #ffb1c6;
-  --color-paper-sky: #a9c8ff;
-  --color-paper-mint: #a5e5c8;
-  --color-paper-peach: #ffb88f;
-  --color-paper-sun: #ffd666;
 }
 
 @layer base {
@@ -80,27 +73,24 @@
     @apply w-full min-h-11 px-3.5 py-2 bg-white border-2 border-line rounded-xl text-ink placeholder-soft focus:outline-none focus:border-brand disabled:opacity-60;
   }
 
-  /* A ticket is a .ticket-top and a .ticket-stub. Where they meet, a notch is cut from each side. */
-  .ticket-top, .ticket-stub {
-    --notch: 11px;
-    --cut: #0000 calc(var(--notch) - 0.5px), #000 var(--notch);
-    -webkit-mask: radial-gradient(circle at 0 var(--at), var(--cut)) left / 51% 100% no-repeat,
-      radial-gradient(circle at 100% var(--at), var(--cut)) right / 51% 100% no-repeat;
-    mask: radial-gradient(circle at 0 var(--at), var(--cut)) left / 51% 100% no-repeat,
-      radial-gradient(circle at 100% var(--at), var(--cut)) right / 51% 100% no-repeat;
+  /* Events and passes are small books: a coloured cover with a spine, and page edges underneath. */
+  .cover {
+    --edge: color-mix(in srgb, var(--cover) 62%, var(--color-ink));
+    @apply relative flex flex-col rounded-r-2xl rounded-l-lg overflow-hidden pb-3;
+    background:
+      linear-gradient(to top, var(--edge) 4px, #fff 4px 6px, var(--color-line) 6px 7px, #fff 7px 9px, var(--color-line) 9px 10px, #fff 10px 12px, var(--cover) 12px);
   }
-  .ticket-top {
-    --at: 100%;
-    @apply rounded-t-2xl;
-  }
-  .ticket-stub {
-    --at: 0%;
-    @apply relative rounded-b-2xl;
-  }
-  .ticket-stub::before {
+  .cover::before {
     content: "";
-    @apply absolute top-0 inset-x-5 border-t-2 border-dashed border-ink/40;
+    @apply absolute left-0 inset-y-0 w-3;
+    background: var(--edge);
   }
+  .cover-pink { --cover: #ffb1c6; }
+  .cover-sky { --cover: #a9c8ff; }
+  .cover-mint { --cover: #a5e5c8; }
+  .cover-peach { --cover: #ffb88f; }
+  .cover-sun { --cover: #ffd666; }
+  .cover-plain { --cover: #edeaf3; }
 }
 
 @media (prefers-reduced-motion: reduce) {

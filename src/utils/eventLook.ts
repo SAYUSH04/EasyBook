@@ -1,10 +1,10 @@
-const PAPERS = ['bg-paper-pink', 'bg-paper-sky', 'bg-paper-mint', 'bg-paper-peach', 'bg-paper-sun'] as const;
+const COVERS = ['cover-pink', 'cover-sky', 'cover-mint', 'cover-peach', 'cover-sun'] as const;
 
-/** Each event keeps the same ticket colour everywhere it appears. */
-export function ticketPaper(eventId: string): string {
+/** Each event keeps the same cover colour everywhere it appears. */
+export function coverColor(eventId: string): string {
   let hash = 0;
   for (const ch of eventId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return PAPERS[hash % PAPERS.length];
+  return COVERS[hash % COVERS.length];
 }
 
 /** The stock photo new events start with says nothing about the event, so listings leave it out. */

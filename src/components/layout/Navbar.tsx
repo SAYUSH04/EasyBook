@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Award, CalendarDays, ChevronDown, LayoutList, LogOut, Plus, Ticket, UserCircle } from 'lucide-react';
+import { Award, CalendarDays, ChevronDown, LayoutList, LogOut, Plus, QrCode, UserCircle } from 'lucide-react';
 import { MascotFace } from '../mascot/Mascot';
 import { useAuth } from '../../context/AuthContext';
 
@@ -48,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <Link to="/events" className="flex items-center gap-2">
-              <MascotFace className="w-12 h-auto" />
+              <MascotFace className="h-10 w-auto" />
               <span className="font-display font-extrabold text-[26px] leading-none pt-1">EasyBook</span>
             </Link>
 
@@ -132,7 +132,7 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
         className="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white border-t-2 border-line pb-[env(safe-area-inset-bottom)]"
       >
         <NavLink to="/events" className={tabLink}><CalendarDays className="w-6 h-6" />Events</NavLink>
-        {currentUser && <NavLink to="/passes" className={tabLink}><Ticket className="w-6 h-6" />My passes</NavLink>}
+        {currentUser && <NavLink to="/passes" className={tabLink}><QrCode className="w-6 h-6" />My passes</NavLink>}
         {isOrganizer && <NavLink to="/organizer" className={tabLink}><LayoutList className="w-6 h-6" />Organize</NavLink>}
         <NavLink to="/verify" className={tabLink}><Award className="w-6 h-6" />Certificates</NavLink>
       </nav>

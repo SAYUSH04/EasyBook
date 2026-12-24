@@ -1,6 +1,6 @@
 import React from 'react';
 import { EventItem } from '../../types';
-import { dateParts, ownBanner, ticketPaper } from '../../utils/ticketLook';
+import { dateParts, ownBanner, coverColor } from '../../utils/eventLook';
 
 interface EventCardProps {
   event: EventItem;
@@ -21,17 +21,17 @@ export const EventCard: React.FC<EventCardProps> = ({
   onRegister,
   isOrganizerView = false,
 }) => {
-  const paper = ticketPaper(event.id);
+  const cover = coverColor(event.id);
   const when = dateParts(event.date);
   const banner = ownBanner(event.banner);
   const isOpen = event.publishedStatus === 'REGISTRATION_OPEN';
   const seatsLeft = Math.max(0, (event.capacity || 0) - (event.registeredCount || 0));
 
   return (
-    <article className="flex flex-col">
-      <div className={`ticket-top ${paper} flex-1 flex flex-col overflow-hidden`}>
+    <article className={`cover ${cover}`}>
+      <div className="flex-1 flex flex-col">
         {banner && <img src={banner} alt="" className="w-full h-36 object-cover" loading="lazy" />}
-        <div className="p-5 flex-1 flex gap-4">
+        <div className="pl-7 pr-5 pt-5 pb-2 flex-1 flex gap-4">
           {when && (
             <p className="shrink-0 w-14 text-center font-display font-bold leading-none">
               <span className="block text-base">{when.month}</span>
@@ -57,7 +57,7 @@ export const EventCard: React.FC<EventCardProps> = ({
         </div>
       </div>
 
-      <div className={`ticket-stub ${paper} px-5 py-3.5 flex items-center justify-between gap-3`}>
+      <div className="pl-7 pr-5 pt-2 pb-4 flex items-center justify-between gap-3">
         <p className="font-medium leading-tight tabular-nums">
           {isOrganizerView
             ? `${event.registeredCount} of ${event.capacity} booked`

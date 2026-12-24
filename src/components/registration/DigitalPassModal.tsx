@@ -5,7 +5,7 @@ import { Registration, EventItem } from '../../types';
 import { generateQRDataUrl, isSignedPassToken } from '../../utils/qr';
 import { requestSignedPass, describePassError } from '../../services/passTokenService';
 import { Badge } from '../common/Badge';
-import { ticketPaper } from '../../utils/ticketLook';
+import { coverColor } from '../../utils/eventLook';
 import { formatDate } from '../../utils/formatters';
 
 interface DigitalPassModalProps {
@@ -69,8 +69,8 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
       maxWidth="md"
     >
       <div className="space-y-4">
-        <div>
-          <div className={`ticket-top ${ticketPaper(event.id)} p-5 pb-6`}>
+        <div className={`cover ${coverColor(event.id)}`}>
+          <div className="pl-8 pr-5 pt-5">
             <p className="text-sm font-medium">{event.organizationName}</p>
             <h3 className="text-[28px] font-extrabold leading-[1.05] break-words">{event.name}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3">
@@ -85,7 +85,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
             </div>
           </div>
 
-          <div className={`ticket-stub ${ticketPaper(event.id)} p-5 pt-6`}>
+          <div className="pl-8 pr-5 pt-5 pb-5">
             <div className="mx-auto w-full max-w-64 aspect-square p-3 bg-white rounded-2xl flex items-center justify-center text-center">
               {qrUrl ? (
                 <img src={qrUrl} alt="Pass QR code" className="w-full h-full object-contain" />

@@ -10,7 +10,7 @@ import { Modal } from '../../components/common/Modal';
 import { Badge } from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Mascot } from '../../components/mascot/Mascot';
-import { ownBanner, ticketPaper } from '../../utils/ticketLook';
+import { ownBanner, coverColor } from '../../utils/eventLook';
 import { formatDate } from '../../utils/formatters';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -77,7 +77,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
       <section className="bg-sun overflow-hidden">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-3 sm:pt-6 flex items-end justify-between gap-2">
           <div className="pb-6 sm:pb-12 max-w-xl">
-            <h1 className="text-[40px] sm:text-6xl font-extrabold leading-[0.98] text-balance">Find something to do.</h1>
+            <h1 className="text-[40px] sm:text-6xl font-extrabold leading-[0.98] text-balance">What's on</h1>
             <p className="mt-2 text-lg sm:text-xl leading-snug">Book a seat, show your pass at the door.</p>
           </div>
           <Mascot className="w-36 sm:w-64 shrink-0 -mb-1" />
@@ -152,7 +152,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
               <img src={viewingEvent.banner} alt="" className="h-48 w-full object-cover rounded-2xl" />
             )}
 
-            <dl className={`${ticketPaper(viewingEvent.id)} rounded-2xl p-5 grid grid-cols-2 gap-4`}>
+            <dl className={`cover ${coverColor(viewingEvent.id)} pl-7 pr-5 pt-5 !pb-7 !grid grid-cols-2 gap-4`}>
               <div>
                 <dt className="text-sm">When</dt>
                 <dd className="font-display font-bold text-xl leading-tight">{formatDate(viewingEvent.date)}</dd>

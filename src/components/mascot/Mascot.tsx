@@ -1,100 +1,85 @@
 import React from 'react';
 
-type Pose = 'ticket' | 'search' | 'sleep';
+type Pose = 'wave' | 'search' | 'sleep';
 
 interface MascotProps {
-  /** ticket: holding up a ticket. search: magnifying glass, for empty lists. sleep: eyes closed, while loading. */
+  /** wave: saying hello. search: magnifying glass, for empty lists. sleep: eyes closed, while loading. */
   pose?: Pose;
   className?: string;
 }
 
-const SKIN = '#6f8df5';
-const SHADE = '#5270dc';
+const COVER = '#6f8df5';
+const SPINE = '#3454d1';
+const BACK = '#2540a8';
 const INK = '#1f1a3d';
 const PINK = '#ff9fba';
+const RIBBON = '#ff7f9f';
 
-const Eyes: React.FC<{ closed?: boolean }> = ({ closed }) =>
-  closed ? (
-    <g fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round">
-      <path d="M78 87q7 7 14 0" />
-      <path d="M128 87q7 7 14 0" />
-    </g>
-  ) : (
-    <g>
-      <ellipse cx="85" cy="86" rx="6" ry="7.5" fill={INK} />
-      <ellipse cx="135" cy="86" rx="6" ry="7.5" fill={INK} />
-      <circle cx="87.2" cy="83" r="2.3" fill="#fff" />
-      <circle cx="137.2" cy="83" r="2.3" fill="#fff" />
-    </g>
-  );
-
-const Head: React.FC<{ closed?: boolean }> = ({ closed }) => (
-  <g>
-    {/* Ears */}
-    <path d="M70 56C40 34 10 48 10 82c0 32 26 48 56 36z" fill={SHADE} />
-    <path d="M66 66C46 52 24 60 24 83c0 20 18 30 40 23z" fill={PINK} />
-    <path d="M150 56c30-22 60-8 60 26 0 32-26 48-56 36z" fill={SHADE} />
-    <path d="M154 66c20-14 42-6 42 17 0 20-18 30-40 23z" fill={PINK} />
-    {/* Head and hair tuft */}
-    <path d="M104 34c-4-10-12-12-16-10M110 33c0-10 2-15 8-18M116 34c5-7 10-8 15-6" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
-    <path d="M110 30c34 0 53 24 53 55 0 29-21 47-53 47S57 114 57 85c0-31 19-55 53-55z" fill={SKIN} />
-    <Eyes closed={closed} />
-    <ellipse cx="72" cy="103" rx="9" ry="6" fill={PINK} />
-    <ellipse cx="148" cy="103" rx="9" ry="6" fill={PINK} />
-  </g>
+const Limb: React.FC<{ d: string; width?: number }> = ({ d, width = 9 }) => (
+  <path d={d} fill="none" stroke={INK} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
 );
 
-/** EasyBook's elephant. Decorative, so it is hidden from screen readers. */
-export const Mascot: React.FC<MascotProps> = ({ pose = 'ticket', className }) => (
-  <svg viewBox="0 0 250 232" className={className} aria-hidden="true" focusable="false">
-    {/* Body */}
-    <path d="M66 224c-4 0-7-3-7-7 0-46 14-92 51-92s51 46 51 92c0 4-3 7-7 7h-26c-4 0-6-3-6-7v-8h-24v8c0 4-2 7-6 7z" fill={SHADE} />
-    <path d="M110 136c22 0 31 26 31 47 0 14-12 20-31 20s-31-6-31-20c0-21 9-47 31-47z" fill="#a9bcff" />
-    <g fill="#fff">
-      <path d="M65 224c0-6 4-9 8-9s8 3 8 9zM81 224c0-6 4-9 8-9s8 3 8 9zM123 224c0-6 4-9 8-9s8 3 8 9zM139 224c0-6 4-9 8-9s8 3 8 9z" />
-    </g>
-    <Head closed={pose === 'sleep'} />
-
-    {pose === 'sleep' ? (
+const Book: React.FC<{ asleep?: boolean }> = ({ asleep }) => (
+  <g>
+    {/* Back cover and pages */}
+    <path d="M62 34h112a10 10 0 0 1 10 10v148a10 10 0 0 1-10 10H62z" fill={BACK} />
+    <path d="M66 42h108v150H66z" fill="#fff" />
+    <path d="M178 52v132M172 52v132" stroke="#b4c4fb" strokeWidth="2.5" strokeLinecap="round" />
+    {/* Front cover, spine and ribbon */}
+    <path d="M58 26h100a12 12 0 0 1 12 12v142a12 12 0 0 1-12 12H58a14 14 0 0 1-14-14V40a14 14 0 0 1 14-14z" fill={COVER} />
+    <path d="M58 26h8v166h-8a14 14 0 0 1-14-14V40a14 14 0 0 1 14-14z" fill={SPINE} />
+    <path d="M128 26h20v42l-10-9-10 9z" fill={RIBBON} />
+    <rect x="84" y="142" width="66" height="26" rx="8" fill="#e6ecff" />
+    <path d="M96 155h42" stroke={SPINE} strokeWidth="5" strokeLinecap="round" />
+    {/* Face */}
+    {asleep ? (
       <>
-        <path d="M110 104c0 22-2 34 0 46 2 11 16 12 20 3" fill="none" stroke={SHADE} strokeWidth="25" strokeLinecap="round" />
-        <path d="M110 104c0 22-2 34 0 46 2 11 16 12 20 3" fill="none" stroke={SKIN} strokeWidth="20" strokeLinecap="round" />
-        <g fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M176 34h13l-13 15h13M200 12h17l-17 20h17" />
-        </g>
+        <Limb d="M86 97q7 7 14 0M136 97q7 7 14 0" width={4.5} />
+        <ellipse cx="118" cy="117" rx="5" ry="6" fill={INK} />
       </>
     ) : (
       <>
-        {/* What the trunk is holding */}
-        {pose === 'ticket' ? (
-          <g transform="rotate(12 206 112)">
-            <path d="M178 70h56a5 5 0 0 1 5 5v15a7 7 0 0 0 0 14v28a5 5 0 0 1-5 5h-56a5 5 0 0 1-5-5v-28a7 7 0 0 0 0-14V75a5 5 0 0 1 5-5z" fill="#fff" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
-            <path d="M183 97h47" stroke={INK} strokeWidth="3" strokeDasharray="4 5" />
-            <path d="M206 105l3.6 7.4 8.1 1.1-5.900 5.700 1.500 8-7.300-3.900-7.300 3.900 1.500-8-5.900-5.700 8.100-1.100z" fill={INK} />
-            <path d="M188 82h36" stroke={INK} strokeWidth="5" strokeLinecap="round" />
-          </g>
-        ) : (
-          <g>
-            <path d="M193 124l-8 22" stroke={INK} strokeWidth="9" strokeLinecap="round" />
-            <circle cx="204" cy="98" r="27" fill="#fff" fillOpacity=".9" stroke={INK} strokeWidth="7" />
-            <path d="M190 92c3-7 9-10 15-10" fill="none" stroke={PINK} strokeWidth="5" strokeLinecap="round" />
-          </g>
-        )}
-        <path d="M110 106c-2 34 10 56 40 56 22 0 34-10 38-24" fill="none" stroke={SHADE} strokeWidth="25" strokeLinecap="round" />
-        <path d="M110 104c-2 34 10 56 40 56 22 0 34-10 38-24" fill="none" stroke={SKIN} strokeWidth="21" strokeLinecap="round" />
-        <g fill="none" stroke={SHADE} strokeWidth="3" strokeLinecap="round">
-          <path d="M103 124l13-3M108 139l11-7M119 151l7-10" />
-        </g>
+        <ellipse cx="93" cy="98" rx="6.5" ry="8" fill={INK} />
+        <ellipse cx="143" cy="98" rx="6.5" ry="8" fill={INK} />
+        <circle cx="95.3" cy="95" r="2.5" fill="#fff" />
+        <circle cx="145.3" cy="95" r="2.5" fill="#fff" />
+        <path d="M105 113c4 15 22 15 26 0z" fill={INK} stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+        <path d="M113 122q5-4 10 0" fill="none" stroke={RIBBON} strokeWidth="4" strokeLinecap="round" />
       </>
     )}
+    <ellipse cx="78" cy="115" rx="9" ry="6" fill={PINK} />
+    <ellipse cx="158" cy="115" rx="9" ry="6" fill={PINK} />
+  </g>
+);
+
+/** EasyBook's mascot, a small book. Decorative, so it is hidden from screen readers. */
+export const Mascot: React.FC<MascotProps> = ({ pose = 'wave', className }) => (
+  <svg viewBox="0 0 250 232" className={className} aria-hidden="true" focusable="false">
+    <Limb d="M92 196v29H80M134 196v29h12" />
+    <Limb d="M52 128c-24 0-34 16-32 34" />
+    {pose === 'wave' && (
+      <>
+        <Limb d="M178 118c18-2 28-18 30-38" />
+        <Limb d="M208 80l-9-13M208 80l2-17M208 80l12-10" width={7} />
+      </>
+    )}
+    {pose === 'sleep' && <Limb d="M182 128c20 2 28 16 26 34" />}
+    <Book asleep={pose === 'sleep'} />
+    {pose === 'search' && (
+      <>
+        <Limb d="M202 126l-9 25" width={9} />
+        <circle cx="212" cy="100" r="26" fill="#fff" fillOpacity=".9" stroke={INK} strokeWidth="7" />
+        <path d="M199 94c3-7 8-10 14-10" fill="none" stroke={PINK} strokeWidth="5" strokeLinecap="round" />
+        <Limb d="M180 136c4 10 8 14 14 14" />
+      </>
+    )}
+    {pose === 'sleep' && <Limb d="M194 44h13l-13 15h13M218 18h17l-17 20h17" width={4.5} />}
   </svg>
 );
 
-/** Just the face, for the logo. */
+/** The mascot without arms and legs, for the logo. */
 export const MascotFace: React.FC<{ className?: string }> = ({ className }) => (
-  <svg viewBox="4 8 212 160" className={className} aria-hidden="true" focusable="false">
-    <Head />
-    <path d="M110 104c0 24-3 34 2 44 4 8 16 8 20 0" fill="none" stroke={SHADE} strokeWidth="25" strokeLinecap="round" />
-    <path d="M110 102c0 24-3 34 2 44 4 8 16 8 20 0" fill="none" stroke={SKIN} strokeWidth="21" strokeLinecap="round" />
+  <svg viewBox="40 22 148 184" className={className} aria-hidden="true" focusable="false">
+    <Book />
   </svg>
 );

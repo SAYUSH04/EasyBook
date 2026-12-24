@@ -10,7 +10,7 @@ import { DigitalPassModal } from '../../components/registration/DigitalPassModal
 import { Badge } from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
 import { EmptyState } from '../../components/common/EmptyState';
-import { dateParts, ticketPaper } from '../../utils/ticketLook';
+import { dateParts, coverColor } from '../../utils/eventLook';
 import confetti from 'canvas-confetti';
 
 export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExploreEvents }) => {
@@ -84,12 +84,12 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
           {registrations.map((reg) => {
             const evt = eventsMap[reg.eventId];
             const issuedCert = certs.find((c) => c.registrationId === reg.id && c.status === 'VALID');
-            const paper = evt ? ticketPaper(evt.id) : 'bg-tint';
+            const cover = evt ? coverColor(evt.id) : 'cover-plain';
             const when = dateParts(evt?.date);
 
             return (
-              <article key={reg.id}>
-                <div className={`ticket-top ${paper} p-5 flex gap-4`}>
+              <article key={reg.id} className={`cover ${cover}`}>
+                <div className="pl-7 pr-5 pt-5 flex gap-4">
                   {when && (
                     <p className="shrink-0 w-14 text-center font-display font-bold leading-none">
                       <span className="block text-base">{when.month}</span>
@@ -118,7 +118,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
                   </div>
                 </div>
 
-                <div className={`ticket-stub ${paper} px-5 py-4 flex flex-col sm:flex-row gap-2.5`}>
+                <div className="pl-7 pr-5 pt-4 pb-4 flex flex-col sm:flex-row gap-2.5">
                   <button
                     onClick={() => setActivePass({ reg, event: evt })}
                     disabled={!evt}
