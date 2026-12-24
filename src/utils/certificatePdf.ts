@@ -137,7 +137,7 @@ export async function generateCertificatePDF(cert: CertificateRecord): Promise<v
   doc.setTextColor(148, 163, 184);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(cert.issuerDesignation || 'Operations Lead, EasyBook', sigX, 175, { align: 'center' });
+  doc.text(cert.issuerDesignation || '', sigX, 175, { align: 'center' });
 
   // Issue Date & Authority
   doc.setTextColor(100, 116, 139);
