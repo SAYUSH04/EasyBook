@@ -18,6 +18,9 @@ export type RegistrationStatus =
   | 'WAITLISTED'
   | 'CANCELLED';
 
+/** Only set on priced tickets. DUE: seat held until paymentDueAt. RELEASED: seat given up unpaid. */
+export type PaymentStatus = 'DUE' | 'SUBMITTED' | 'PAID' | 'RELEASED' | 'REFUND_DUE' | 'REFUNDED';
+
 export type PhysicalStatus =
   | 'NOT_CHECKED_IN'
   | 'CHECKED_IN'
@@ -152,7 +155,14 @@ export interface Registration {
   eventId: string;
   ticketId: string;
   ticketName: string;
+  /** The ticket's price in INR when it was booked. It has only been paid if paymentStatus is PAID. */
   pricePaid: number;
+  paymentStatus?: PaymentStatus;
+  paymentDueAt?: string;
+  paymentReference?: string;
+  paymentNote?: string;
+  payeeUpiId?: string;
+  payeeName?: string;
   userId?: string;
   attendeeName: string;
   attendeeEmail: string;

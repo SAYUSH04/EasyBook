@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   Trash2,
   Sparkles,
+  IndianRupee,
 } from 'lucide-react';
 import {
   EventItem,
@@ -60,6 +61,8 @@ import {
   fetchAuditLogsForEvent,
 } from '../../services/attendanceService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
+import { isUnpaid, PAYMENT_LABELS } from '../../services/paymentService';
+import { PaymentsPanel } from '../../components/payments/PaymentsPanel';
 import { AttendanceWorkspace } from '../../components/attendance/AttendanceWorkspace';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
@@ -79,7 +82,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'attendance' | 'attendees' | 'certificates' | 'comms' | 'staff' | 'exports' | 'settings'
+    'overview' | 'attendance' | 'attendees' | 'payments' | 'certificates' | 'comms' | 'staff' | 'exports' | 'settings'
   >('overview');
 
   // Event related states
@@ -199,8 +202,14 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const handlePromoteWaitlist = async () => {
     if (!currentEvent) return;
     try {
-      const promotedName = await promoteWaitlistedRegistration(currentEvent.id);
-      alert(promotedName ? `Promoted ${promotedName} to APPROVED!` : 'No waitlisted registrations found.');
+      const promoted = await promoteWaitlistedRegistration(currentEvent.id);
+      alert(
+        !promoted
+          ? 'No waitlisted registrations found.'
+          : promoted.paymentDue
+            ? `${promoted.attendeeName} now has a seat held for 24 hours. Tell them to pay from My Passes.`
+            : `Promoted ${promoted.attendeeName} to APPROVED!`
+      );
     } catch (e) {
       console.error(e);
       alert(`Nobody promoted: ${describeBookingError(e)}`);
@@ -367,6 +376,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
           { id: 'overview', label: 'Overview & Funnel', icon: TrendingUp },
           { id: 'attendance', label: 'Live Attendance & QR', icon: QrCode },
           { id: 'attendees', label: `Attendees & Teams (${registrations.length})`, icon: Users },
+          { id: 'payments', label: `Payments (${registrations.filter((r) => r.paymentStatus === 'SUBMITTED').length} to check)`, icon: IndianRupee },
           { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
           { id: 'comms', label: `Communications (${comms.length})`, icon: Mail },
           { id: 'staff', label: `Staff & Roles (${staff.length})`, icon: Shield },
@@ -434,13 +444,13 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
 
             <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
               <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                Commission-Free Revenue
+                Confirmed Payments
               </span>
               <p className="text-2xl font-bold font-mono text-white mt-1">
-                ₹{registrations.filter((r) => r.status === 'APPROVED').reduce((acc, r) => acc + (r.pricePaid || 0), 0).toLocaleString('en-IN')}
+                ₹{registrations.filter((r) => r.paymentStatus === 'PAID').reduce((acc, r) => acc + (r.pricePaid || 0), 0).toLocaleString('en-IN')}
               </p>
               <p className="text-[11px] text-emerald-400 mt-1">
-                EasyBook Fee: ₹0 (100% Organizer)
+                {registrations.filter((r) => r.paymentStatus === 'SUBMITTED').length} waiting for you to check
               </p>
             </div>
           </div>
@@ -510,6 +520,10 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
       {/* TAB 2: LIVE ATTENDANCE WORKSPACE */}
       {activeTab === 'attendance' && currentEvent && (
         <AttendanceWorkspace event={currentEvent} onRefreshEvent={() => loadAll()} />
+      )}
+
+      {activeTab === 'payments' && currentEvent && (
+        <PaymentsPanel key={currentEvent.id} event={currentEvent} registrations={registrations} onChanged={() => loadAll()} />
       )}
 
       {/* TAB 3: ATTENDEES & TEAMS */}
@@ -582,6 +596,9 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
 
                     <td className="py-2.5 px-3">
                       <Badge status={reg.status} />
+                      {reg.paymentStatus && (
+                        <span className="text-[10px] text-slate-400 block mt-0.5">{PAYMENT_LABELS[reg.paymentStatus]}</span>
+                      )}
                       {reg.waitlistNumber && (
                         <span className="text-[10px] font-mono text-amber-400 block mt-0.5">
                           Waitlist #{reg.waitlistNumber}
@@ -594,7 +611,11 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                     </td>
 
                     <td className="py-2.5 px-3 text-right">
-                      {reg.status === 'PENDING' ? (
+                      {reg.status === 'PENDING' && isUnpaid(reg) ? (
+                        <button onClick={() => setActiveTab('payments')} className="text-[11px] text-emerald-400 hover:underline">
+                          Open payment
+                        </button>
+                      ) : reg.status === 'PENDING' ? (
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => handleApproveRegistration(reg.id)}
