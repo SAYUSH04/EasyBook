@@ -306,9 +306,12 @@ service cloud.firestore {
     // =========================================================
     match /certificates/{certId} {
       allow read: if true;
-      allow create: if canManageEvent(request.resource.data.eventId);
+      // Anyone can read these, so the attendee's email must not be stored here.
+      allow create: if canManageEvent(request.resource.data.eventId)
+        && !('participantEmail' in request.resource.data);
       allow update: if canManageEvent(resource.data.eventId)
-        && unchanged(['eventId', 'registrationId', 'certificateNumber']);
+        && unchanged(['eventId', 'registrationId', 'certificateNumber'])
+        && (!('participantEmail' in request.resource.data) || unchanged(['participantEmail']));
       allow delete: if isAdmin();
     }
 

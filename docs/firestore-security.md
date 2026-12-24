@@ -23,7 +23,7 @@ against the Firestore emulator with `npm run test:rules` (needs Java 11+).
 | teams | leader, members (`memberIds`), event staff/owner/admin | create: leader as themselves on an open event; edit: leader (while registration is open) or full-access roles; delete: full-access roles |
 | eventStaff | own assignment; owner/admin/`MANAGE_STAFF` | owner/admin; `MANAGE_STAFF` staff can assign others but not organizer access or themselves |
 | tickets | public | event managers, except the seat counters |
-| certificates | public (verification) | event managers issue/revoke; admin deletes |
+| certificates | public (verification) | event managers issue/revoke, never with the attendee's email; admin deletes |
 | attendanceBlocks | signed-in users | attendance managers |
 | attendanceRecords | the attendee, attendance staff | attendance staff, `actorId` must be the caller |
 | attendanceAuditLogs | full-access roles | append-only by event staff, `actorId` must be the caller |

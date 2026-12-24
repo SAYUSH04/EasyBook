@@ -180,7 +180,6 @@ export const CertificateVerificationView: React.FC<CertificateVerificationViewPr
                   <p className="text-sm font-semibold text-white mt-0.5">
                     {result.cert.participantName}
                   </p>
-                  <p className="text-[11px] text-slate-400">{result.cert.participantEmail}</p>
                 </div>
 
                 <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">

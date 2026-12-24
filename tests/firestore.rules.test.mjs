@@ -314,6 +314,13 @@ describe('other collections', () => {
     await assertFails(updateDoc(doc(as('alice'), 'certificates', 'c1'), { status: 'VALID' }));
     await assertSucceeds(setDoc(doc(as('org'), 'certificates', 'c2'), { eventId: 'ev_open', registrationId: 'reg_alice' }));
   });
+  test('certificates are public, so an attendee email is refused', async () => {
+    const cert = { eventId: 'ev_open', registrationId: 'reg_alice' };
+    await assertFails(setDoc(doc(as('org'), 'certificates', 'c3'), { ...cert, participantEmail: 'alice@x.test' }));
+    await assertSucceeds(setDoc(doc(as('org'), 'certificates', 'c3'), cert));
+    await assertFails(updateDoc(doc(as('org'), 'certificates', 'c3'), { participantEmail: 'alice@x.test' }));
+    await assertSucceeds(updateDoc(doc(as('org'), 'certificates', 'c3'), { status: 'REVOKED' }));
+  });
   test('audit logs are append-only', async () => {
     const ref = doc(as('checkStaff'), 'attendanceAuditLogs', 'l1');
     await assertSucceeds(setDoc(ref, { eventId: 'ev_open', actorId: 'checkStaff', actionType: 'CHECK_IN' }));

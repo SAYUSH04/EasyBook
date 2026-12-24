@@ -640,7 +640,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
             </div>
 
             <button
-              onClick={() => exportCertificatesCsv(currentEvent, certificates)}
+              onClick={() => exportCertificatesCsv(currentEvent, certificates, registrations)}
               className="flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
             >
               <Download className="w-3.5 h-3.5" /> Export Certificates CSV
@@ -865,7 +865,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                 <p className="text-[11px] text-slate-400">Certificate IDs, verification links, criteria</p>
               </div>
               <button
-                onClick={() => exportCertificatesCsv(currentEvent, certificates)}
+                onClick={() => exportCertificatesCsv(currentEvent, certificates, registrations)}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-800/60 rounded-lg hover:bg-emerald-900/50"
               >
                 <Download className="w-3.5 h-3.5" /> CSV
