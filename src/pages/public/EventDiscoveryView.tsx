@@ -74,18 +74,18 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
 
   return (
     <div className="pb-12">
-      <section className="bg-sun overflow-hidden">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-3 sm:pt-6 flex items-end justify-between gap-2">
-          <div className="pb-6 sm:pb-12 max-w-xl">
-            <h1 className="text-[40px] sm:text-6xl font-extrabold leading-[0.98] text-balance">What's on</h1>
-            <p className="mt-2 text-lg sm:text-xl leading-snug">Book a seat, show your pass at the door.</p>
+      <section className="stage overflow-hidden">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-1 sm:pt-4 flex items-center justify-between gap-2">
+          <div className="max-w-xl min-w-0">
+            <h1 className="text-[25px] sm:text-6xl font-bold leading-[1.05] whitespace-nowrap text-balance">What's on</h1>
+            <p className="mt-2 text-[17px] sm:text-xl leading-snug">Book a seat, show your pass at the door.</p>
           </div>
-          <Mascot className="w-36 sm:w-64 shrink-0 -mb-1" />
+          <Mascot live shapes className="w-52 sm:w-[400px] shrink-0 -mr-4" />
         </div>
       </section>
 
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-3">
           <div className="relative w-full sm:w-80 shrink-0">
             <Search className="w-5 h-5 text-soft absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -98,14 +98,14 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 py-0.5 [scrollbar-width:none]">
+          <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-1 pt-1 pb-4 [scrollbar-width:none]">
             {['ALL', ...categories].map((c) => (
               <button
                 key={c}
                 onClick={() => setCategoryFilter(c)}
                 aria-pressed={categoryFilter === c}
-                className={`px-4 min-h-11 rounded-full font-medium shrink-0 transition-colors ${
-                  categoryFilter === c ? 'bg-brand text-white' : 'bg-tint text-ink hover:bg-line'
+                className={`btn min-h-11 text-base shrink-0 ${
+                  categoryFilter === c ? 'btn-primary' : 'btn-quiet'
                 }`}
               >
                 {c === 'ALL' ? 'All' : c}
@@ -125,7 +125,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
             <EmptyState title="Nothing matches" description="Try another word or category." />
           )
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-9">
             {filteredEvents.map((evt) => (
               <EventCard
                 key={evt.id}
@@ -145,6 +145,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
           onClose={() => setViewingEvent(null)}
           title={viewingEvent.name}
           subtitle={`By ${viewingEvent.organizationName}`}
+          cover={coverColor(viewingEvent.id)}
           maxWidth="2xl"
         >
           <div className="space-y-5">
@@ -152,17 +153,17 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
               <img src={viewingEvent.banner} alt="" className="h-48 w-full object-cover rounded-2xl" />
             )}
 
-            <dl className={`cover ${coverColor(viewingEvent.id)} pl-7 pr-5 pt-5 !pb-7 !grid grid-cols-2 gap-4`}>
+            <dl className={`cover ${coverColor(viewingEvent.id)} pl-7 pr-5 pt-5 pb-5 !grid grid-cols-2 gap-4`}>
               <div>
                 <dt className="text-sm">When</dt>
-                <dd className="font-display font-bold text-xl leading-tight">{formatDate(viewingEvent.date)}</dd>
+                <dd className="font-bold text-xl leading-tight">{formatDate(viewingEvent.date)}</dd>
                 <dd>
                   {viewingEvent.startTime} to {viewingEvent.endTime}
                 </dd>
               </div>
               <div>
                 <dt className="text-sm">Where</dt>
-                <dd className="font-display font-bold text-xl leading-tight">{viewingEvent.venue}</dd>
+                <dd className="font-bold text-xl leading-tight">{viewingEvent.venue}</dd>
                 <dd>{viewingEvent.location}</dd>
               </div>
             </dl>
@@ -191,7 +192,7 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
                 setRegisteringEvent(toReg);
               }}
               disabled={viewingEvent.publishedStatus !== 'REGISTRATION_OPEN'}
-              className="btn btn-primary w-full min-h-13 text-lg"
+              className="btn btn-primary w-full"
             >
               {viewingEvent.publishedStatus === 'REGISTRATION_OPEN' ? 'Book a seat' : 'Registration not open'}
             </button>

@@ -9,10 +9,10 @@ interface EmptyStateProps {
   pose?: React.ComponentProps<typeof Mascot>['pose'];
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({ title, description, actionLabel, onAction, pose = 'search' }) => (
+export const EmptyState: React.FC<EmptyStateProps> = ({ title, description, actionLabel, onAction, pose = 'sleep' }) => (
   <div className="flex flex-col items-center py-10 px-4 text-center">
-    <Mascot pose={pose} className="w-44" />
-    <h2 className="mt-3 text-2xl font-extrabold leading-tight">{title}</h2>
+    <Mascot pose={pose} className="w-52" />
+    <h2 className="mt-3 text-xl font-bold leading-tight">{title}</h2>
     {description && <p className="max-w-sm mt-1 text-soft">{description}</p>}
     {actionLabel && onAction && (
       <button onClick={onAction} className="btn btn-primary mt-5">

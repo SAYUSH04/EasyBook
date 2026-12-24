@@ -1,4 +1,4 @@
-const COVERS = ['cover-pink', 'cover-sky', 'cover-mint', 'cover-peach', 'cover-sun'] as const;
+const COVERS = ['cover-coral', 'cover-sky', 'cover-sun', 'cover-lilac', 'cover-aqua'] as const;
 
 /** Each event keeps the same cover colour everywhere it appears. */
 export function coverColor(eventId: string): string {

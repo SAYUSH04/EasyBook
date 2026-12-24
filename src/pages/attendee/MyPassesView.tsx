@@ -66,7 +66,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
 
   return (
     <div className="w-full max-w-3xl mx-auto pt-6 pb-12 px-4 sm:px-6">
-      <h1 className="text-4xl sm:text-5xl font-extrabold leading-none">My passes</h1>
+      <h1 className="text-3xl sm:text-4xl font-bold leading-none">My passes</h1>
 
       {loading ? (
         <EmptyState pose="sleep" title="Loading your passes…" />
@@ -80,7 +80,7 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
           onAction={onExploreEvents}
         />
       ) : (
-        <div className="mt-5 space-y-5">
+        <div className="mt-6 space-y-8">
           {registrations.map((reg) => {
             const evt = eventsMap[reg.eventId];
             const issuedCert = certs.find((c) => c.registrationId === reg.id && c.status === 'VALID');
@@ -88,17 +88,17 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
             const when = dateParts(evt?.date);
 
             return (
-              <article key={reg.id} className={`cover ${cover}`}>
+              <article key={reg.id} className={`rise cover ${cover}`}>
                 <div className="pl-7 pr-5 pt-5 flex gap-4">
                   {when && (
-                    <p className="shrink-0 w-14 text-center font-display font-bold leading-none">
-                      <span className="block text-base">{when.month}</span>
-                      <span className="block text-[42px] font-extrabold leading-[0.95] tabular-nums">{when.day}</span>
-                      <span className="block text-base">{when.weekday}</span>
-                    </p>
+                    <p className="date-block">
+              {when.month}
+              <b>{when.day}</b>
+              {when.weekday}
+            </p>
                   )}
                   <div className="min-w-0">
-                    <h2 className="text-2xl font-extrabold leading-[1.1] break-words">
+                    <h2 className="text-[21px] font-bold leading-[1.15] break-words">
                       {evt?.name || 'Event no longer available'}
                     </h2>
                     {evt && (

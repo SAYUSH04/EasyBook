@@ -5,6 +5,7 @@ import { Registration, EventItem } from '../../types';
 import { generateQRDataUrl, isSignedPassToken } from '../../utils/qr';
 import { requestSignedPass, describePassError } from '../../services/passTokenService';
 import { Badge } from '../common/Badge';
+import { useTilt } from '../../utils/useTilt';
 import { coverColor } from '../../utils/eventLook';
 import { formatDate } from '../../utils/formatters';
 
@@ -25,6 +26,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
 }) => {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [passError, setPassError] = useState<string>('');
+  const tilt = useTilt<HTMLDivElement>(6);
 
   useEffect(() => {
     if (!registration || !isOpen) return;
@@ -66,27 +68,28 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
       onClose={onClose}
       title="Your pass"
       subtitle="Show this code at the door."
+      cover={coverColor(event.id)}
       maxWidth="md"
     >
       <div className="space-y-4">
-        <div className={`cover ${coverColor(event.id)}`}>
+        <div {...tilt} className={`cover tilt !mb-7 ${coverColor(event.id)}`}>
           <div className="pl-8 pr-5 pt-5">
             <p className="text-sm font-medium">{event.organizationName}</p>
-            <h3 className="text-[28px] font-extrabold leading-[1.05] break-words">{event.name}</h3>
+            <h3 className="text-[23px] font-bold leading-[1.15] break-words">{event.name}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div>
-                <p className="font-display font-bold text-lg leading-tight">{formatDate(event.date)}</p>
+                <p className="font-bold text-lg leading-tight">{formatDate(event.date)}</p>
                 <p>{event.startTime}</p>
               </div>
               <div className="min-w-0">
-                <p className="font-display font-bold text-lg leading-tight break-words">{event.venue}</p>
+                <p className="font-bold text-lg leading-tight break-words">{event.venue}</p>
                 <p>{event.location}</p>
               </div>
             </div>
           </div>
 
           <div className="pl-8 pr-5 pt-5 pb-5">
-            <div className="mx-auto w-full max-w-64 aspect-square p-3 bg-white rounded-2xl flex items-center justify-center text-center">
+            <div className="mx-auto w-full max-w-64 aspect-square p-3 bg-white rounded-3xl shadow-[inset_0_3px_6px_rgb(23_19_47/.16),0_2px_0_rgb(255_255_255/.6)] flex items-center justify-center text-center">
               {qrUrl ? (
                 <img src={qrUrl} alt="Pass QR code" className="w-full h-full object-contain" />
               ) : passError ? (
@@ -102,7 +105,7 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
 
             <div className="mt-3 flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-display font-bold text-xl leading-tight break-words">{registration.attendeeName}</p>
+                <p className="font-bold text-xl leading-tight break-words">{registration.attendeeName}</p>
                 <p>{registration.ticketName}</p>
                 {registration.isTeam && (
                   <p>

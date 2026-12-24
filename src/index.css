@@ -1,26 +1,27 @@
-@import "@fontsource/baloo-2/latin-700.css";
-@import "@fontsource/baloo-2/latin-800.css";
-@import "@fontsource/hind/latin-400.css";
-@import "@fontsource/hind/latin-500.css";
-@import "@fontsource/hind/latin-600.css";
+@import "@fontsource/unbounded/latin-600.css";
+@import "@fontsource/unbounded/latin-700.css";
+@import "@fontsource/figtree/latin-400.css";
+@import "@fontsource/figtree/latin-500.css";
+@import "@fontsource/figtree/latin-600.css";
+@import "@fontsource/figtree/latin-700.css";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Hind", system-ui, sans-serif;
-  --font-display: "Baloo 2", "Hind", system-ui, sans-serif;
+  --font-sans: "Figtree", system-ui, sans-serif;
+  --font-display: "Unbounded", "Figtree", system-ui, sans-serif;
 
   /* Text and surfaces */
-  --color-ink: #1f1a3d;
-  --color-soft: #625d7d;
-  --color-line: #dcd8e6;
-  --color-wash: #f7f5fa;
-  --color-tint: #edeaf3;
+  --color-ink: #17132f;
+  --color-soft: #565a7c;
+  --color-line: #d5dbef;
+  --color-wash: #f3f6ff;
+  --color-tint: #e8edfc;
 
   /* Brand */
   --color-sun: #ffc93c;
-  --color-brand: #3454d1;
-  --color-brand-deep: #2540a8;
-  --color-brand-soft: #e6ecff;
+  --color-brand: #2f4fe8;
+  --color-brand-deep: #1c35b0;
+  --color-brand-soft: #dfe7ff;
   --color-brand-line: #b4c4fb;
 
   /* Status */
@@ -36,7 +37,7 @@
 
 @layer base {
   body {
-    @apply bg-white text-ink antialiased font-sans;
+    @apply bg-wash text-ink antialiased font-sans;
   }
   h1, h2, h3, h4 {
     @apply font-display;
@@ -60,37 +61,121 @@
 }
 
 @layer components {
+  /* Buttons are keys: they stand on an edge and go down when pressed. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-full font-display font-bold text-base leading-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    --key: #fff;
+    --side: #b9c4ea;
+    @apply inline-flex items-center justify-center gap-2 min-h-12 px-5 rounded-2xl font-bold text-[17px] leading-none disabled:opacity-55 disabled:cursor-not-allowed;
+    background: linear-gradient(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 60%), var(--key);
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.45), 0 5px 0 var(--side), 0 10px 18px -6px rgb(28 53 176 / 0.35);
+    transition: transform 0.12s, box-shadow 0.12s;
+    touch-action: manipulation;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.3), 0 1px 0 var(--side), 0 3px 6px -2px rgb(28 53 176 / 0.35);
   }
   .btn-primary {
-    @apply bg-ink text-white hover:bg-brand-deep;
+    --key: var(--color-brand);
+    --side: #1a2f99;
+    @apply text-white;
   }
   .btn-quiet {
-    @apply bg-white text-ink border-2 border-ink hover:bg-tint;
+    @apply text-ink;
   }
   .field {
-    @apply w-full min-h-11 px-3.5 py-2 bg-white border-2 border-line rounded-xl text-ink placeholder-soft focus:outline-none focus:border-brand disabled:opacity-60;
+    @apply w-full min-h-12 px-4 py-2 bg-white border-2 border-line rounded-2xl text-ink placeholder-soft focus:outline-none focus:border-brand disabled:opacity-60;
+    box-shadow: inset 0 3px 5px rgb(28 53 176 / 0.08);
   }
 
-  /* Events and passes are small books: a coloured cover with a spine, and page edges underneath. */
-  .cover {
-    --edge: color-mix(in srgb, var(--cover) 62%, var(--color-ink));
-    @apply relative flex flex-col rounded-r-2xl rounded-l-lg overflow-hidden pb-3;
+  .slab {
+    @apply bg-white rounded-3xl;
+    box-shadow: inset 0 2px 0 #fff, 0 6px 0 #cbd5f5, 0 22px 34px -14px rgb(28 53 176 / 0.32);
+  }
+  /* The lit backdrop behind the mascot. */
+  .stage {
     background:
-      linear-gradient(to top, var(--edge) 4px, #fff 4px 6px, var(--color-line) 6px 7px, #fff 7px 9px, var(--color-line) 9px 10px, #fff 10px 12px, var(--cover) 12px);
+      radial-gradient(60% 70% at 85% 10%, #fff 0, #fff0 100%),
+      linear-gradient(170deg, #b8cbff 0%, #d3dcff 45%, #ffdccf 100%);
   }
-  .cover::before {
-    content: "";
-    @apply absolute left-0 inset-y-0 w-3;
-    background: var(--edge);
+
+  /* Events and passes are thick books: a coloured cover with a spine, standing on their pages. */
+  .cover {
+    --side: color-mix(in srgb, var(--cover) 68%, #17132f);
+    @apply relative flex flex-col rounded-r-3xl rounded-l-xl mb-4;
+    background:
+      linear-gradient(105deg, #fff0 calc(var(--shine, 22%) - 26%), rgb(255 255 255 / 0.5) var(--shine, 22%), #fff0 calc(var(--shine, 22%) + 26%)),
+      linear-gradient(90deg, rgb(23 19 47 / 0.22) 0 1px, rgb(255 255 255 / 0.35) 1px 3px, #fff0 3px) 17px 0 / 4px 100% no-repeat,
+      linear-gradient(160deg, color-mix(in srgb, var(--cover) 82%, #fff), var(--cover) 55%);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.65), inset -2px 0 0 rgb(255 255 255 / 0.25),
+      0 3px 0 #fff, 0 5px 0 #d5dbef, 0 7px 0 #fff, 0 9px 0 #d5dbef, 0 11px 0 #fff, 0 16px 0 var(--side),
+      0 34px 36px -16px rgb(23 19 47 / 0.42);
   }
-  .cover-pink { --cover: #ffb1c6; }
-  .cover-sky { --cover: #a9c8ff; }
-  .cover-mint { --cover: #a5e5c8; }
-  .cover-peach { --cover: #ffb88f; }
-  .cover-sun { --cover: #ffd666; }
-  .cover-plain { --cover: #edeaf3; }
+  .cover-coral { --cover: #ff9078; }
+  .cover-sky { --cover: #7db0ff; }
+  .cover-aqua { --cover: #6fdbe8; }
+  .cover-lilac { --cover: #b9a2ff; }
+  .cover-sun { --cover: #ffcb47; }
+  .cover-plain { --cover: #dbe2f7; }
+
+  /* The white block with an event's date, standing on its cover. */
+  .date-block {
+    @apply shrink-0 self-start w-16 py-2.5 rounded-2xl bg-white text-center text-[15px] font-bold leading-none;
+    box-shadow: inset 0 -3px 0 var(--color-line), 0 5px 0 var(--side), 0 12px 14px -6px rgb(23 19 47 / 0.4);
+  }
+  .date-block b {
+    @apply block font-display text-[28px] leading-[1.2] tabular-nums;
+  }
+
+  .tilt {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.25s ease-out;
+    touch-action: pan-y;
+  }
+
+  /* A cover that swings open when a sheet appears, then gets out of the way. */
+  .opening-cover {
+    --side: color-mix(in srgb, var(--cover) 68%, #17132f);
+    @apply absolute inset-0 z-20 pointer-events-none;
+    background:
+      linear-gradient(90deg, var(--side) 0 14px, #fff0 14px),
+      linear-gradient(160deg, color-mix(in srgb, var(--cover) 82%, #fff), var(--cover) 55%);
+    transform-origin: left center;
+    backface-visibility: hidden;
+    animation: open-cover 0.75s 0.12s cubic-bezier(0.55, 0.05, 0.3, 1) both;
+  }
+
+  .float {
+    animation: float 3.4s ease-in-out infinite;
+  }
+  .sheet-up {
+    animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  }
+}
+
+@keyframes open-cover {
+  from { transform: perspective(1400px) rotateY(0); }
+  to { transform: perspective(1400px) rotateY(-100deg); visibility: hidden; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(60px) scale(0.96); opacity: 0; }
+}
+@keyframes float {
+  50% { transform: translateY(-7px); }
+}
+
+/* Books tip up into place as they scroll in, in browsers that can do it without scripting. */
+@supports (animation-timeline: view()) {
+  @keyframes rise {
+    from { transform: perspective(900px) translateY(50px) rotateX(-24deg) scale(0.93); }
+  }
+  .rise {
+    transform-origin: 50% 100%;
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

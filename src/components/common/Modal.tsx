@@ -7,6 +7,8 @@ interface ModalProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  /** An event cover colour. The sheet then opens like that event's book. */
+  cover?: string;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl';
 }
 
@@ -16,6 +18,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   subtitle,
   children,
+  cover,
   maxWidth = 'lg',
 }) => {
   useEffect(() => {
@@ -51,11 +54,12 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white text-ink rounded-t-3xl sm:rounded-3xl z-10 overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[90vh]`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white text-ink rounded-t-3xl sm:rounded-3xl z-10 overflow-hidden sheet-up flex flex-col max-h-[94dvh] sm:max-h-[90vh]`}
       >
+        {cover && <div className={`opening-cover ${cover}`} aria-hidden="true" />}
         <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5 pb-3">
           <div className="min-w-0">
-            <h2 className="text-2xl font-extrabold leading-tight break-words">{title}</h2>
+            <h2 className="text-xl font-bold leading-tight break-words">{title}</h2>
             {subtitle && <p className="text-[15px] text-soft mt-0.5">{subtitle}</p>}
           </div>
           <button

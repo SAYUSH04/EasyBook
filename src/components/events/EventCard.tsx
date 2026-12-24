@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTilt } from '../../utils/useTilt';
 import { EventItem } from '../../types';
 import { dateParts, ownBanner, coverColor } from '../../utils/eventLook';
 
@@ -22,25 +23,27 @@ export const EventCard: React.FC<EventCardProps> = ({
   isOrganizerView = false,
 }) => {
   const cover = coverColor(event.id);
+  const tilt = useTilt<HTMLElement>();
   const when = dateParts(event.date);
   const banner = ownBanner(event.banner);
   const isOpen = event.publishedStatus === 'REGISTRATION_OPEN';
   const seatsLeft = Math.max(0, (event.capacity || 0) - (event.registeredCount || 0));
 
   return (
-    <article className={`cover ${cover}`}>
+    <div className="rise flex">
+    <article {...tilt} className={`cover tilt ${cover} flex-1 min-w-0`}>
       <div className="flex-1 flex flex-col">
-        {banner && <img src={banner} alt="" className="w-full h-36 object-cover" loading="lazy" />}
+        {banner && <img src={banner} alt="" className="w-full h-36 object-cover rounded-tr-3xl" loading="lazy" />}
         <div className="pl-7 pr-5 pt-5 pb-2 flex-1 flex gap-4">
           {when && (
-            <p className="shrink-0 w-14 text-center font-display font-bold leading-none">
-              <span className="block text-base">{when.month}</span>
-              <span className="block text-[42px] font-extrabold leading-[0.95] tabular-nums">{when.day}</span>
-              <span className="block text-base">{when.weekday}</span>
+            <p className="date-block">
+              {when.month}
+              <b>{when.day}</b>
+              {when.weekday}
             </p>
           )}
           <div className="min-w-0 flex-1">
-            <h3 className="text-2xl font-extrabold leading-[1.1] break-words">
+            <h3 className="text-[21px] font-bold leading-[1.15] break-words">
               <button onClick={() => onSelect(event)} className="text-left hover:underline underline-offset-4">
                 {event.name}
               </button>
@@ -58,7 +61,7 @@ export const EventCard: React.FC<EventCardProps> = ({
       </div>
 
       <div className="pl-7 pr-5 pt-2 pb-4 flex items-center justify-between gap-3">
-        <p className="font-medium leading-tight tabular-nums">
+        <p className="font-semibold leading-tight tabular-nums">
           {isOrganizerView
             ? `${event.registeredCount} of ${event.capacity} booked`
             : seatsLeft > 0
@@ -76,5 +79,6 @@ export const EventCard: React.FC<EventCardProps> = ({
         )}
       </div>
     </article>
+    </div>
   );
 };
