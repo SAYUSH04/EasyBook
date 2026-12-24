@@ -16,6 +16,8 @@ import { describeFirestoreError } from '../../services/firestoreUtils';
 import { EventCard } from '../../components/events/EventCard';
 import { RegistrationModal } from '../../components/registration/RegistrationModal';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
+import { PaymentModal } from '../../components/registration/PaymentModal';
+import { hasPaymentStep } from '../../services/paymentService';
 import { Modal } from '../../components/common/Modal';
 import { Badge } from '../../components/common/Badge';
 import { formatDate } from '../../utils/formatters';
@@ -282,8 +284,18 @@ export const EventDiscoveryView: React.FC<EventDiscoveryViewProps> = ({
         />
       )}
 
+      {/* PAYMENT, for a priced ticket */}
+      {issuedPass && hasPaymentStep(issuedPass.reg) && (
+        <PaymentModal
+          onClose={() => setIssuedPass(null)}
+          onSubmitted={(reg) => setIssuedPass({ ...issuedPass, reg })}
+          registration={issuedPass.reg}
+          event={issuedPass.event}
+        />
+      )}
+
       {/* DIGITAL PASS MODAL (Shown immediately upon registration) */}
-      {issuedPass && (
+      {issuedPass && !hasPaymentStep(issuedPass.reg) && (
         <DigitalPassModal
           isOpen={!!issuedPass}
           onClose={() => setIssuedPass(null)}

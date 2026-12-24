@@ -47,15 +47,21 @@ export function getStatusColor(status: string): { bg: string; text: string; bord
     case 'CHECKED_IN':
     case 'RE_ENTERED':
     case 'VALID':
+    case 'PAID':
     case 'PRESENT':
       return { bg: 'bg-emerald-950/60', text: 'text-emerald-400', border: 'border-emerald-700/50' };
     case 'PENDING':
+    case 'DUE':
+    case 'SUBMITTED':
+    case 'REFUND_DUE':
     case 'WAITLISTED':
     case 'REGISTRATION_OPEN':
     case 'ONGOING':
       return { bg: 'bg-amber-950/60', text: 'text-amber-400', border: 'border-amber-700/50' };
     case 'DRAFT':
     case 'NOT_CHECKED_IN':
+    case 'RELEASED':
+    case 'REFUNDED':
       return { bg: 'bg-slate-800/80', text: 'text-slate-300', border: 'border-slate-700' };
     case 'CHECKED_OUT':
       return { bg: 'bg-blue-950/60', text: 'text-blue-400', border: 'border-blue-700/50' };

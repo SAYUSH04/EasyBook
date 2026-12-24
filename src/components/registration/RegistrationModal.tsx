@@ -408,12 +408,16 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-between text-slate-400 text-[11px]">
           <div>
             <p className="text-slate-200 font-medium">
-              {event.approvalRequired
+              {selectedTicket?.price
+                ? 'Pay by UPI in the Next Step'
+                : event.approvalRequired
                 ? 'Organizer Approval Required'
                 : 'Instant Pass Issuance'}
             </p>
             <p className="text-[10px] text-slate-500">
-              {event.approvalRequired
+              {selectedTicket?.price
+                ? 'Your seat is held for 30 minutes. Your pass is issued once the organizer confirms your payment.'
+                : event.approvalRequired
                 ? 'Your registration will be submitted for organizer review.'
                 : 'Digital Pass and QR code will be generated immediately.'}
             </p>
@@ -438,7 +442,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            {submitting ? 'Processing Registration...' : 'Complete Registration'}
+            {submitting ? 'Processing Registration...' : selectedTicket?.price ? 'Continue to Payment' : 'Complete Registration'}
           </button>
         </div>
       </form>
