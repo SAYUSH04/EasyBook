@@ -141,12 +141,12 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
 
         {/* Certificate Eligibility banner if applicable */}
         {registration.certificateIssued && onOpenCertificate && (
-          <div className="p-3 bg-brand-soft border border-brand-line rounded-xl flex items-center justify-between text-sm">
+          <div className="p-3 bg-brand-soft rounded-[10px] flex items-center justify-between text-sm">
             <div className="flex items-center gap-2">
               <Award className="w-4 h-4 text-brand" />
               <div>
                 <p className="font-semibold text-brand">Verified E-Certificate Available</p>
-                <p className="text-[13px] text-soft">Session attendance requirements verified.</p>
+                <p className="text-sm text-soft">Session attendance requirements verified.</p>
               </div>
             </div>
             <button

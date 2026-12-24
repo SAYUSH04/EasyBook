@@ -50,16 +50,16 @@ export const CheckInView: React.FC = () => {
   const selected = assignments.find((a) => a.event.id === selectedId);
 
   return (
-    <div className="max-w-7xl w-full mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="page-in w-full max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12 space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-ink">Check-in</h1>
-        <p className="text-sm text-soft mt-1">Events you are helping to run.</p>
+        <h1 className="text-2xl font-semibold">Check-in</h1>
+        <p className="text-soft">Events you are helping to run.</p>
       </div>
 
       {loading ? (
-        <p className="py-16 text-center text-sm text-soft">Loading your events...</p>
+        <p className="py-16 text-center text-soft">Loading your events...</p>
       ) : error ? (
-        <p role="alert" className="py-16 text-center text-sm text-bad">Your events could not be loaded. {error}</p>
+        <p role="alert" className="py-16 text-center text-bad">Your events could not be loaded. {error}</p>
       ) : !selected ? (
         <EmptyState
           title="No check-in events yet"
@@ -73,7 +73,7 @@ export const CheckInView: React.FC = () => {
             aria-label="Event"
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
-            className="w-full sm:w-auto text-sm font-semibold text-ink bg-white border border-line rounded-xl px-3 py-2"
+            className="field sm:w-auto sm:pr-8 font-semibold"
           >
             {assignments.map(({ event }) => (
               <option key={event.id} value={event.id}>

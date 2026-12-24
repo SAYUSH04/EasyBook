@@ -55,7 +55,7 @@
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[10px] font-semibold text-base leading-none disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[10px] font-semibold text-base leading-none whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed;
     transition: background-color 0.15s, transform 0.1s;
     touch-action: manipulation;
   }

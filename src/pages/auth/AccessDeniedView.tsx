@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldAlert } from 'lucide-react';
+import { Mascot } from '../../components/mascot/Mascot';
 
 interface AccessDeniedViewProps {
   title: string;
@@ -10,23 +10,18 @@ interface AccessDeniedViewProps {
 }
 
 export const AccessDeniedView: React.FC<AccessDeniedViewProps> = ({ title, message, actionLabel, onAction }) => (
-  <div className="flex-1 flex items-center justify-center px-4 py-24">
-    <div className="max-w-md text-center space-y-4">
-      <div className="mx-auto w-12 h-12 rounded-xl bg-warn-soft border border-warn-line flex items-center justify-center text-warn">
-        <ShieldAlert className="w-6 h-6" />
-      </div>
-      <h1 className="text-xl font-bold text-ink">{title}</h1>
-      <p className="text-sm text-soft">{message}</p>
-      <div className="flex items-center justify-center gap-3 pt-2">
+  <div className="page-in flex-1 flex items-center justify-center px-4 py-12">
+    <div className="max-w-md text-center">
+      <Mascot pose="sleep" className="w-36 mx-auto" />
+      <h1 className="mt-3 text-xl font-semibold">{title}</h1>
+      <p className="mt-1 text-soft">{message}</p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         {onAction && actionLabel && (
-          <button
-            onClick={onAction}
-            className="px-4 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded-xl"
-          >
+          <button onClick={onAction} className="btn btn-primary">
             {actionLabel}
           </button>
         )}
-        <Link to="/events" className="px-4 py-2 text-sm font-medium text-ink bg-white border border-line hover:border-line rounded-xl">
+        <Link to="/events" className="btn btn-quiet">
           Back to events
         </Link>
       </div>

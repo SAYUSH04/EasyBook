@@ -1,10 +1,6 @@
 import React from 'react';
 import { CertificateSettings, CertificateType } from '../../types';
 
-const inputClass =
-  'w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line';
-const labelClass = 'block text-sm font-medium text-ink mb-1';
-
 /** Why these settings cannot be saved, or null if they are fine. */
 export function certificateSettingsError(settings: CertificateSettings, sessionCount: number): string | null {
   if (!settings.enabled) return null;
@@ -58,40 +54,40 @@ export const CertificateFields: React.FC<CertificateFieldsProps> = ({ value, onC
 
   return (
     <div className="space-y-4">
-      <label className="flex items-center gap-2 cursor-pointer">
+      <label className="flex items-center gap-3 min-h-11 cursor-pointer">
         <input
           type="checkbox"
           checked={value.enabled}
           onChange={(e) => set({ enabled: e.target.checked })}
-          className="rounded accent-brand"
+          className="w-5 h-5 accent-brand"
         />
-        <span className="text-sm font-medium text-ink">Enable Verifiable E-Certificates</span>
+        <span className="font-medium">Give out certificates</span>
       </label>
 
       {value.enabled && (
         <>
           <div>
-            <label htmlFor="cert-type" className={labelClass}>Certificate Type</label>
+            <label htmlFor="cert-type" className="block font-medium mb-1">Type</label>
             <select
               id="cert-type"
               value={value.type}
               onChange={(e) => set({ type: e.target.value as CertificateType })}
-              className={inputClass}
+              className="field"
             >
               <option value="COMPLETION">Completion</option>
               <option value="PARTICIPATION">Participation</option>
-              <option value="WINNER">Winner / Merit</option>
+              <option value="WINNER">Winner</option>
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="cert-rule" className={labelClass}>Who gets one</label>
+              <label htmlFor="cert-rule" className="block font-medium mb-1">Who gets one</label>
               <select
                 id="cert-rule"
                 value={criteria.rule}
                 onChange={(e) => changeRule(e.target.value as 'MIN_SESSIONS' | 'PERCENTAGE')}
-                className={inputClass}
+                className="field"
               >
                 <option value="MIN_SESSIONS">By sessions attended</option>
                 <option value="PERCENTAGE">By attendance percentage</option>
@@ -99,7 +95,7 @@ export const CertificateFields: React.FC<CertificateFieldsProps> = ({ value, onC
             </div>
             {criteria.rule === 'PERCENTAGE' ? (
               <div>
-                <label htmlFor="cert-min" className={labelClass}>Minimum attendance (%)</label>
+                <label htmlFor="cert-min" className="block font-medium mb-1">Minimum attendance (%)</label>
                 <input
                   id="cert-min"
                   type="number"
@@ -107,12 +103,12 @@ export const CertificateFields: React.FC<CertificateFieldsProps> = ({ value, onC
                   max={100}
                   value={criteria.minPercentage || ''}
                   onChange={(e) => set({ criteria: { rule: 'PERCENTAGE', minPercentage: Number(e.target.value) } })}
-                  className={inputClass}
+                  className="field"
                 />
               </div>
             ) : (
               <div>
-                <label htmlFor="cert-min" className={labelClass}>Minimum sessions (of {sessionCount})</label>
+                <label htmlFor="cert-min" className="block font-medium mb-1">Minimum sessions (of {sessionCount})</label>
                 <input
                   id="cert-min"
                   type="number"
@@ -120,37 +116,37 @@ export const CertificateFields: React.FC<CertificateFieldsProps> = ({ value, onC
                   max={sessionCount}
                   value={criteria.minSessions || ''}
                   onChange={(e) => set({ criteria: { rule: 'MIN_SESSIONS', minSessions: Number(e.target.value) } })}
-                  className={inputClass}
+                  className="field"
                 />
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="cert-issuer" className={labelClass}>Signed by</label>
+              <label htmlFor="cert-issuer" className="block font-medium mb-1">Signed by</label>
               <input
                 id="cert-issuer"
                 type="text"
                 value={value.issuerName}
                 onChange={(e) => set({ issuerName: e.target.value })}
-                className={inputClass}
+                className="field"
               />
             </div>
             <div>
-              <label htmlFor="cert-designation" className={labelClass}>Their title</label>
+              <label htmlFor="cert-designation" className="block font-medium mb-1">Their title</label>
               <input
                 id="cert-designation"
                 type="text"
                 value={value.issuerDesignation}
                 onChange={(e) => set({ issuerDesignation: e.target.value })}
-                className={inputClass}
-                placeholder="e.g. Event Coordinator"
+                className="field"
+                placeholder="Event coordinator"
               />
             </div>
           </div>
 
-          {error && <p className="text-[13px] text-warn">{error}</p>}
+          {error && <p className="text-warn">{error}</p>}
         </>
       )}
     </div>

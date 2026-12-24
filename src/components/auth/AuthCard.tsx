@@ -35,13 +35,13 @@ export const AuthField: React.FC<FieldProps> = ({ label, hint, id, ...rest }) =>
       {...rest}
       className="field"
     />
-    {hint && <span className="block mt-1 text-[13px] text-soft">{hint}</span>}
+    {hint && <span className="block mt-1 text-sm text-soft">{hint}</span>}
   </label>
 );
 
 export const AuthError: React.FC<{ message: string | null }> = ({ message }) =>
   message ? (
-    <div role="alert" className="px-3 py-2.5 text-sm text-bad bg-bad-soft border border-bad-line rounded-xl">
+    <div role="alert" className="px-3 py-2.5 text-sm text-bad bg-bad-soft rounded-[10px]">
       {message}
     </div>
   ) : null;

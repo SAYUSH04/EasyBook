@@ -1,5 +1,5 @@
 import React from 'react';
-import { getStatusColor } from '../../utils/formatters';
+import { getStatusColor, sentenceCase } from '../../utils/formatters';
 
 interface BadgeProps {
   status: string;
@@ -7,15 +7,9 @@ interface BadgeProps {
   size?: 'sm' | 'md';
 }
 
-/** NOT_CHECKED_IN reads as "Not checked in". */
-const sentence = (status: string) => {
-  const words = status.replace(/_/g, ' ').toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
-
 export const Badge: React.FC<BadgeProps> = ({ status, label, size = 'sm' }) => {
   const colors = getStatusColor(status);
-  const displayLabel = label || sentence(status);
+  const displayLabel = label || sentenceCase(status);
 
   return (
     <span

@@ -1,23 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  QrCode,
-  Users,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Clock,
-  Play,
-  CheckSquare,
-  ShieldCheck,
-  Plus,
-  RefreshCw,
-  LogOut,
-  LogIn,
-  Filter,
-  Search,
-  Sliders,
-  Sparkles,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, RefreshCw, XCircle } from 'lucide-react';
 import {
   EventItem,
   AttendanceBlock,
@@ -44,7 +26,9 @@ import { useAuth } from '../../context/AuthContext';
 import { CameraScanner } from './CameraScanner';
 import { Badge } from '../common/Badge';
 import { Modal } from '../common/Modal';
-import { formatTime, formatDateTime } from '../../utils/formatters';
+import { Tabs } from '../common/Tabs';
+import { shortTime } from '../../utils/eventLook';
+import { formatDateTime, sentenceCase } from '../../utils/formatters';
 
 interface AttendanceWorkspaceProps {
   event: EventItem;
@@ -74,7 +58,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
   // Active Sub-tab in Attendance Workspace
   const [subTab, setSubTab] = useState<'live' | 'matrix' | 'blocks' | 'audit'>('live');
 
-  // Scanner Simulator / Live Scan State
+  // Scanning
   const [scanInput, setScanInput] = useState<string>('');
   const [scanMode, setScanMode] = useState<'AUTO' | 'CHECK_OUT' | 'RE_ENTRY'>('AUTO');
   const [lastScanResult, setLastScanResult] = useState<ScanResult | null>(null);
@@ -89,7 +73,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
   // Mass Attendance Modal
   const [showMassModal, setShowMassModal] = useState<boolean>(false);
   const [massAction, setMassAction] = useState<'MARK_PRESENT' | 'UNMARK'>('MARK_PRESENT');
-  const [massReason, setMassReason] = useState<string>('Auditorium mass attendance verification');
+  const [massReason, setMassReason] = useState<string>('Roll call');
   const [massFilterDept, setMassFilterDept] = useState<string>('ALL');
 
   // Filter & Search
@@ -164,7 +148,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       await setActiveBlock(event.id, blockId, actor);
     } catch (err) {
       console.error(err);
-      alert(`Block not activated: ${describeFirestoreError(err)}`);
+      alert(`Session not started: ${describeFirestoreError(err)}`);
     }
     await loadData();
   };
@@ -179,7 +163,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       await closeBlock(event.id, blockId, actor);
     } catch (err) {
       console.error(err);
-      alert(`Block not closed: ${describeFirestoreError(err)}`);
+      alert(`Session not ended: ${describeFirestoreError(err)}`);
     }
     await loadData();
   };
@@ -196,7 +180,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       await createAttendanceBlock(event.id, newBlockTitle, newBlockStart, newBlockEnd, actor);
     } catch (err) {
       console.error(err);
-      alert(`Block not created: ${describeFirestoreError(err)}`);
+      alert(`Session not added: ${describeFirestoreError(err)}`);
       return;
     }
     setShowAddBlockModal(false);
@@ -224,7 +208,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       await executeMassAttendance(event.id, activeBlock.id, targetRegs, massAction, actor, massReason);
     } catch (err) {
       console.error(err);
-      alert(`Mass attendance not applied: ${describeFirestoreError(err)}`);
+      alert(`Group not marked: ${describeFirestoreError(err)}`);
       return;
     }
 
@@ -247,775 +231,470 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
     return matchesSearch && matchesDept;
   });
 
+  const inVenue = registrations.filter(
+    (r) => r.physicalStatus === 'CHECKED_IN' || r.physicalStatus === 'RE_ENTERED'
+  ).length;
+  const steppedOut = registrations.filter((r) => r.physicalStatus === 'CHECKED_OUT').length;
+  const scan = lastScanResult;
+  const scanTone = scan?.isDuplicate
+    ? { panel: 'bg-warn-soft text-warn', Icon: AlertTriangle, title: 'Already scanned' }
+    : scan?.success
+      ? { panel: 'bg-good-soft text-good', Icon: CheckCircle2, title: 'Scan accepted' }
+      : { panel: 'bg-bad-soft text-bad', Icon: XCircle, title: 'Scan not accepted' };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {loadError && (
-        <div role="alert" className="p-3 bg-bad-soft border border-bad-line rounded-xl text-bad text-sm">
+        <p role="alert" className="p-3 bg-bad-soft rounded-[10px] text-bad">
           Attendance could not be loaded. {loadError}
-        </div>
+        </p>
       )}
-      {/* Top Banner: Active Session Block Controller & Quick Stats */}
-      <div className="bg-white border border-line rounded-xl p-5">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-line">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-brand animate-pulse" />
-              <h2 className="text-base font-semibold text-ink">Live Attendance Operations Engine</h2>
-            </div>
-            <p className="text-sm text-soft mt-0.5">
-              Session-aware attendance tracks real block-level retention, duplicate scans, and re-entry.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {canManageSessions && (
-              <button
-                onClick={() => setShowAddBlockModal(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-brand bg-brand-soft border border-brand-line rounded-xl hover:bg-brand-soft"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                New Block
-              </button>
-            )}
-            <button
-              onClick={loadData}
-              className="p-1.5 text-soft hover:text-ink bg-tint border border-line rounded-xl"
-              title="Refresh attendance records"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold break-words">
+            {activeBlock ? activeBlock.title : loading && blocks.length === 0 ? 'Loading sessions...' : 'No session is running'}
+          </h2>
+          <p className="text-soft">
+            {activeBlock
+              ? `${shortTime(activeBlock.startTime)} to ${shortTime(activeBlock.endTime)}, ${activeBlock.totalPresent} present`
+              : 'Scans check people in at the door only.'}
+          </p>
+          <p className="text-soft">
+            {inVenue} in the venue{steppedOut > 0 && `, ${steppedOut} stepped out`}
+          </p>
         </div>
-
-        {/* Active Block Status bar */}
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="p-3 bg-wash border border-line rounded-xl">
-            <span className="text-[13px] font-mono text-soft">
-              Active Session Block
-            </span>
-            <p className="text-sm font-semibold text-brand mt-1 truncate">
-              {activeBlock ? activeBlock.title : 'No Session Block Active'}
-            </p>
-            <p className="text-[13px] text-soft">
-              {activeBlock ? `${activeBlock.startTime} - ${activeBlock.endTime}` : 'Activate a block below'}
-            </p>
-          </div>
-
-          <div className="p-3 bg-wash border border-line rounded-xl">
-            <span className="text-[13px] font-mono text-soft">
-              Current Session Present
-            </span>
-            <p className="text-lg font-bold font-mono text-ink mt-0.5">
-              {activeBlock ? activeBlock.totalPresent : 0}
-            </p>
-            <p className="text-[13px] text-soft">
-              in active checkpoint session
-            </p>
-          </div>
-
-          <div className="p-3 bg-wash border border-line rounded-xl">
-            <span className="text-[13px] font-mono text-soft">
-              Physical In-Venue
-            </span>
-            <p className="text-lg font-bold font-mono text-brand mt-0.5">
-              {registrations.filter((r) => r.physicalStatus === 'CHECKED_IN' || r.physicalStatus === 'RE_ENTERED').length}
-            </p>
-            <p className="text-[13px] text-soft">
-              {registrations.filter((r) => r.physicalStatus === 'CHECKED_OUT').length} stepped out
-            </p>
-          </div>
-
-          <div className="p-3 bg-wash border border-line rounded-xl">
-            <span className="text-[13px] font-mono text-soft">
-              Drop-Off Retention
-            </span>
-            <p className="text-lg font-bold font-mono text-warn mt-0.5">
-              {dropOff?.overallRetentionPct ?? 100}%
-            </p>
-            <p className="text-[13px] text-soft truncate">
-              Peak Drop: {dropOff?.largestDropOffBlock || 'None'}
-            </p>
-          </div>
-        </div>
+        <button onClick={loadData} aria-label="Refresh" title="Refresh" className="btn btn-quiet shrink-0 px-3">
+          <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
-      {/* Navigation Sub-Tabs */}
-      <div className="flex items-center justify-between gap-2 border-b border-line pb-2 overflow-x-auto">
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            onClick={() => setSubTab('live')}
-            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
-              subTab === 'live'
-                ? 'bg-tint text-brand border border-line'
-                : 'text-soft hover:text-ink'
-            }`}
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            Live Check-In & Scanner
-          </button>
+      <Tabs
+        active={subTab}
+        onChange={setSubTab}
+        tabs={[
+          { id: 'live' as const, label: 'Scan' },
+          { id: 'matrix' as const, label: 'Attendance' },
+          { id: 'blocks' as const, label: 'Sessions', count: blocks.length },
+          ...(fullAccess ? [{ id: 'audit' as const, label: 'History', count: auditLogs.length }] : []),
+        ]}
+      />
 
-          <button
-            onClick={() => setSubTab('matrix')}
-            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
-              subTab === 'matrix'
-                ? 'bg-tint text-brand border border-line'
-                : 'text-soft hover:text-ink'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            Session Attendance Matrix
-          </button>
-
-          <button
-            onClick={() => setSubTab('blocks')}
-            className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
-              subTab === 'blocks'
-                ? 'bg-tint text-brand border border-line'
-                : 'text-soft hover:text-ink'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            Attendance Blocks ({blocks.length})
-          </button>
-
-          {fullAccess && (
-            <button
-              onClick={() => setSubTab('audit')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-xl transition-colors flex items-center gap-1.5 ${
-                subTab === 'audit'
-                  ? 'bg-tint text-brand border border-line'
-                  : 'text-soft hover:text-ink'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Audit Trail ({auditLogs.length})
-            </button>
-          )}
-        </div>
-
-        {subTab === 'matrix' && activeBlock && canMassMark && (
-          <button
-            onClick={() => setShowMassModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1 text-sm font-medium text-warn bg-warn-soft border border-warn-line rounded-xl hover:bg-warn-soft"
-          >
-            <CheckSquare className="w-3.5 h-3.5" />
-            Mass Attendance
-          </button>
-        )}
-      </div>
-
-      {/* TAB 1: LIVE CHECK-IN & SCANNER CONSOLE */}
       {subTab === 'live' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Live Scan Input & Duplicate Detector */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="bg-white border border-line rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-ink mb-1 flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-brand" />
-                Live QR Badge Scanner
-              </h3>
-              <p className="text-[13px] text-soft mb-4">
-                Scan passes with this device's camera or a handheld scanner, or type a booking ID.
-              </p>
-
-              {/* Mode Selector (Auto / Check-out / Re-entry) */}
-              <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="space-y-8">
+          <div className="max-w-xl space-y-4">
+            <div role="group" aria-label="What a scan does" className="grid grid-cols-3 p-1 bg-tint rounded-[10px]">
+              {(
+                [
+                  { mode: 'AUTO', label: 'Check in' },
+                  { mode: 'CHECK_OUT', label: 'Check out' },
+                  { mode: 'RE_ENTRY', label: 'Re-entry' },
+                ] as const
+              ).map(({ mode, label }) => (
                 <button
-                  onClick={() => setScanMode('AUTO')}
-                  className={`px-2 py-1.5 text-sm font-medium rounded-xl border flex items-center justify-center gap-1.5 ${
-                    scanMode === 'AUTO'
-                      ? 'bg-brand-soft text-brand border-brand-line font-semibold'
-                      : 'bg-wash text-soft border-line hover:border-line'
+                  key={mode}
+                  type="button"
+                  aria-pressed={scanMode === mode}
+                  onClick={() => setScanMode(mode)}
+                  className={`min-h-11 rounded-[8px] font-semibold transition-colors ${
+                    scanMode === mode ? 'bg-white text-ink shadow-sm' : 'text-soft hover:text-ink'
                   }`}
                 >
-                  <LogIn className="w-3.5 h-3.5" /> Check-In / Session
+                  {label}
                 </button>
-                <button
-                  onClick={() => setScanMode('CHECK_OUT')}
-                  className={`px-2 py-1.5 text-sm font-medium rounded-xl border flex items-center justify-center gap-1.5 ${
-                    scanMode === 'CHECK_OUT'
-                      ? 'bg-brand-soft text-brand border-brand-line font-semibold'
-                      : 'bg-wash text-soft border-line hover:border-line'
-                  }`}
-                >
-                  <LogOut className="w-3.5 h-3.5" /> Check-Out
-                </button>
-                <button
-                  onClick={() => setScanMode('RE_ENTRY')}
-                  className={`px-2 py-1.5 text-sm font-medium rounded-xl border flex items-center justify-center gap-1.5 ${
-                    scanMode === 'RE_ENTRY'
-                      ? 'bg-brand-soft text-brand border-brand-line font-semibold'
-                      : 'bg-wash text-soft border-line hover:border-line'
-                  }`}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Re-Entry
-                </button>
-              </div>
+              ))}
+            </div>
 
-              <CameraScanner onScan={handleExecuteScan} />
-
-              {/* Scan Feedback Box: Duplicate Detection / Success */}
-              {lastScanResult && (
-                <div
-                  role="status"
-                  className={`mb-4 p-4 rounded-xl border ${
-                    lastScanResult.isDuplicate
-                      ? 'bg-warn-soft border-warn-line text-warn'
-                      : lastScanResult.success
-                      ? 'bg-brand-soft border-brand-line text-brand'
-                      : 'bg-bad-soft border-bad-line text-bad'
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    {lastScanResult.isDuplicate ? (
-                      <AlertTriangle className="w-5 h-5 text-warn shrink-0 mt-0.5" />
-                    ) : lastScanResult.success ? (
-                      <CheckCircle2 className="w-5 h-5 text-brand shrink-0 mt-0.5" />
-                    ) : (
-                      <XCircle className="w-5 h-5 text-bad shrink-0 mt-0.5" />
-                    )}
-
-                    <div className="flex-1 text-sm">
-                      <p className="font-semibold text-sm">
-                        {lastScanResult.isDuplicate
-                          ? 'SUSPICIOUS / DUPLICATE SCAN DETECTED'
-                          : lastScanResult.success
-                          ? 'VERIFICATION SUCCESSFUL'
-                          : 'VALIDATION ERROR'}
-                      </p>
-                      <p className="mt-1">{lastScanResult.message}</p>
-
-                      {/* Duplicate details */}
-                      {lastScanResult.duplicateScanDetails && (
-                        <div className="mt-2.5 p-2 bg-wash border border-warn-line rounded text-[13px] space-y-0.5">
-                          <p className="text-ink font-medium">Prior Scan Record:</p>
-                          <p className="text-soft">
-                            Timestamp: {formatDateTime(lastScanResult.duplicateScanDetails.scannedAt)}
-                          </p>
-                          <p className="text-soft">
-                            Scanner Staff: {lastScanResult.duplicateScanDetails.scannerName}
-                          </p>
-                          <p className="text-soft">
-                            Block: {lastScanResult.duplicateScanDetails.blockTitle}
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Participant Details Card */}
-                      {lastScanResult.registration && (
-                        <div className="mt-2.5 pt-2 border-t border-current/20 flex items-center justify-between text-[13px]">
-                          <span>
-                            {lastScanResult.registration.attendeeName} • {lastScanResult.registration.ticketName}
-                          </span>
-                          <Badge status={lastScanResult.registration.physicalStatus} />
-                        </div>
-                      )}
+            {/* Above the camera and pinned, so it is in view while someone keeps scanning on a phone. */}
+            {scan && (
+              <div role="status" className={`sticky top-16 z-10 page-in p-4 rounded-[10px] flex items-start gap-3 ${scanTone.panel}`}>
+                <scanTone.Icon className="w-6 h-6 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-semibold">{scanTone.title}</p>
+                  <p className="break-words">{scan.message}</p>
+                  {scan.duplicateScanDetails && (
+                    <p className="mt-2 text-sm">
+                      First scanned {formatDateTime(scan.duplicateScanDetails.scannedAt)} by{' '}
+                      {scan.duplicateScanDetails.scannerName}, for {scan.duplicateScanDetails.blockTitle}.
+                    </p>
+                  )}
+                  {scan.registration && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-ink">
+                      <span>
+                        <span className="font-semibold">{scan.registration.attendeeName}</span>, {scan.registration.ticketName}
+                      </span>
+                      <span className="text-sm">{sentenceCase(scan.registration.physicalStatus)}</span>
                     </div>
-                  </div>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Input box */}
+            <CameraScanner onScan={handleExecuteScan} />
+
+            <div>
+              <label htmlFor="scan-input" className="block font-medium mb-1">
+                Or type a booking ID
+              </label>
               <div className="flex gap-2">
                 <input
+                  id="scan-input"
                   type="text"
                   value={scanInput}
                   onChange={(e) => setScanInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleExecuteScan()}
-                  placeholder="Paste QR payload, Booking ID (e.g. BK-7KQ2M9XA), or Registration ID"
-                  className="flex-1 px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink font-mono placeholder:font-sans focus:outline-none focus:border-brand-line"
+                  placeholder="BK-7KQ2M9XA"
+                  autoComplete="off"
+                  className="field"
                 />
                 <button
                   onClick={() => handleExecuteScan()}
                   disabled={isScanning || !scanInput.trim()}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-40 rounded-xl transition-colors"
+                  className="btn btn-primary shrink-0"
                 >
-                  {isScanning ? 'Verifying...' : 'Process'}
+                  {isScanning ? 'Checking...' : 'Submit'}
                 </button>
               </div>
+              <p className="mt-1 text-sm text-soft">A handheld scanner types here too.</p>
+            </div>
+          </div>
 
-              {/* Quick Simulation Badge Chips */}
-              <div className="mt-4 pt-3 border-t border-line">
-                <span className="text-[13px] font-mono text-soft">
-                  Quick check-in (tap to check this person in)
-                </span>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {registrations.slice(0, 4).map((reg) => (
+          {registrations.length > 0 && (
+            <section>
+              <h3 className="font-semibold">Quick check-in</h3>
+              <ul className="mt-2 divide-y divide-line border-y border-line">
+                {registrations.slice(0, 4).map((reg) => (
+                  <li key={reg.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate">{reg.attendeeName}</p>
+                      <p className="text-sm text-soft">{reg.bookingId}</p>
+                    </div>
                     <button
-                      key={reg.id}
                       onClick={() => handleExecuteScan(reg.qrPayload || reg.bookingId)}
-                      className="px-2.5 py-1 text-[13px] bg-wash hover:bg-tint border border-line hover:border-line text-ink rounded transition-colors"
+                      disabled={isScanning}
+                      aria-label={`Scan ${reg.attendeeName} by hand`}
+                      className="btn btn-soft shrink-0"
                     >
-                      {reg.attendeeName} ({reg.bookingId})
+                      {scanMode === 'CHECK_OUT' ? 'Check out' : scanMode === 'RE_ENTRY' ? 'Re-enter' : 'Check in'}
                     </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Attendance Drop-Off Intelligence & Recent Scans */}
-          <div className="lg:col-span-6 space-y-4">
-            {/* Session Drop-off Intelligence */}
-            {dropOff && (
-              <div className="bg-white border border-line rounded-xl p-5">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-brand" />
-                    Attendance Drop-Off Intelligence
-                  </h3>
-                  <span className="text-[13px] font-mono text-brand">
-                    Retention: {dropOff.overallRetentionPct}%
-                  </span>
-                </div>
-                <p className="text-[13px] text-soft mb-3">
-                  Session-to-session retention calculated from live block records.
-                </p>
-
-                <div className="space-y-2.5">
-                  {dropOff.blockStats.map((bs, i) => (
-                    <div key={bs.blockId} className="space-y-1">
-                      <div className="flex items-center justify-between text-[13px]">
-                        <span className="text-ink truncate max-w-[220px]">
-                          {bs.order}. {bs.title}
-                        </span>
-                        <div className="flex items-center gap-2 font-mono">
-                          <span className="text-ink font-semibold">{bs.presentCount} present</span>
-                          <span
-                            className={`text-[13px] px-1.5 py-0.2 rounded ${
-                              bs.retentionFromPreviousPct >= 90
-                                ? 'bg-brand-soft text-brand'
-                                : bs.retentionFromPreviousPct >= 75
-                                ? 'bg-warn-soft text-warn'
-                                : 'bg-bad-soft text-bad'
-                            }`}
-                          >
-                            {bs.retentionFromPreviousPct}% ret.
-                          </span>
-                        </div>
-                      </div>
-                      <div className="w-full h-1.5 bg-wash rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-brand rounded-full"
-                          style={{ width: `${bs.retentionFromPreviousPct}%` }}
-                        />
-                      </div>
-                      {bs.dropOffFromPreviousCount > 0 && (
-                        <p className="text-[13px] text-warn font-mono">
-                          ↳ {bs.dropOffSummary}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Recent Scans feed */}
-            {fullAccess && (
-              <div className="bg-white border border-line rounded-xl p-5">
-                <h3 className="text-sm font-semibold text-ink mb-2">Recent Scans & Activity</h3>
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {auditLogs.slice(0, 6).map((log) => (
-                    <div
-                      key={log.id}
-                      className="p-2 bg-wash border border-line rounded-xl text-[13px] flex items-center justify-between"
-                    >
-                      <div>
-                        <p className="text-ink font-medium">{log.attendeeName || log.reason}</p>
-                        <p className="text-[13px] text-soft">
-                          {log.actionType} • by {log.actorName} ({log.source})
-                        </p>
-                      </div>
-                      <span className="text-[13px] font-mono text-soft shrink-0">
-                        {formatTime(log.timestamp.slice(11, 16))}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: SESSION ATTENDANCE MATRIX */}
-      {subTab === 'matrix' && (
-        <div className="bg-white border border-line rounded-xl p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="w-3.5 h-3.5 text-soft absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search attendee, booking ID, or team..."
-                className="w-full pl-8 pr-3 py-1.5 text-sm bg-wash border border-line rounded-xl text-ink"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-              <select
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-sm bg-wash border border-line rounded-xl text-ink"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
+                  </li>
                 ))}
-              </select>
-            </div>
-          </div>
+              </ul>
+            </section>
+          )}
 
-          {/* Matrix Table */}
-          <div className="overflow-x-auto border border-line rounded-xl">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-wash text-soft font-mono text-[13px] border-b border-line">
-                <tr>
-                  <th className="py-2.5 px-3">Attendee / Team</th>
-                  <th className="py-2.5 px-3">Ticket</th>
-                  <th className="py-2.5 px-3">Physical Presence</th>
-                  {blocks.map((b) => (
-                    <th key={b.id} className="py-2.5 px-3 text-center">
-                      <span className="truncate block max-w-[120px]" title={b.title}>
-                        {b.title}
-                      </span>
-                    </th>
-                  ))}
-                  <th className="py-2.5 px-3 text-right">Attendance %</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line text-ink">
-                {filteredRegistrations.map((reg) => {
-                  const regRecords = records.filter((r) => r.registrationId === reg.id && r.status === 'PRESENT');
-                  const attendedCount = regRecords.length;
-                  const pct = blocks.length > 0 ? Math.round((attendedCount / blocks.length) * 100) : 0;
-
-                  return (
-                    <tr key={reg.id} className="hover:bg-tint transition-colors">
-                      <td className="py-2.5 px-3 font-medium text-ink">
-                        <div>{reg.attendeeName}</div>
-                        {reg.teamName && (
-                          <div className="text-[13px] text-brand">Team: {reg.teamName}</div>
-                        )}
-                        <div className="text-[13px] font-mono text-soft">{reg.bookingId}</div>
-                      </td>
-
-                      <td className="py-2.5 px-3">
-                        <span className="text-ink">{reg.ticketName}</span>
-                      </td>
-
-                      <td className="py-2.5 px-3">
-                        <Badge status={reg.physicalStatus} />
-                      </td>
-
-                      {/* Block Columns */}
-                      {blocks.map((b) => {
-                        const isPresent = records.some(
-                          (r) => r.attendanceBlockId === b.id && r.registrationId === reg.id && r.status === 'PRESENT'
-                        );
-
-                        return (
-                          <td key={b.id} className="py-2.5 px-3 text-center">
-                            {isPresent ? (
-                              <span className="inline-flex items-center gap-1 text-[13px] text-brand font-medium">
-                                <CheckCircle2 className="w-3.5 h-3.5" /> Present
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[13px] text-soft">
-                                <XCircle className="w-3.5 h-3.5" /> Absent
-                              </span>
-                            )}
-                          </td>
-                        );
-                      })}
-
-                      <td className="py-2.5 px-3 text-right font-mono font-semibold">
-                        <span
-                          className={
-                            pct >= 75 ? 'text-brand' : pct >= 50 ? 'text-warn' : 'text-soft'
-                          }
-                        >
-                          {attendedCount}/{blocks.length} ({pct}%)
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: DYNAMIC ATTENDANCE BLOCKS MANAGER */}
-      {subTab === 'blocks' && (
-        <div className="bg-white border border-line rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Dynamic Session Blocks</h3>
-              <p className="text-[13px] text-soft">
-                Activate blocks to direct incoming scans into the corresponding session checkpoint.
-              </p>
-            </div>
-            {canManageSessions && (
-              <button
-                onClick={() => setShowAddBlockModal(true)}
-                className="flex items-center gap-1 px-3 py-1.5 text-sm text-brand bg-brand-soft border border-brand-line rounded hover:bg-brand-soft"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Block
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            {blocks.map((b) => (
-              <div
-                key={b.id}
-                className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-                  b.isActive
-                    ? 'bg-brand-soft border-brand-line'
-                    : b.isClosed
-                    ? 'bg-wash border-line opacity-70'
-                    : 'bg-wash border-line'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-mono font-bold text-soft">#{b.order}</span>
-                    <h4 className="text-sm font-semibold text-ink">{b.title}</h4>
-                    {b.isActive && (
-                      <span className="px-1.5 py-0.2 text-[13px] font-semibold text-brand bg-brand-soft rounded border border-brand-line">
-                        ACTIVE SESSION
-                      </span>
-                    )}
-                    {b.isClosed && (
-                      <span className="px-1.5 py-0.2 text-[13px] font-semibold text-soft bg-tint rounded">
-                        CLOSED
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[13px] text-soft mt-1">
-                    Timing: {b.startTime} - {b.endTime} • Total Verified Present: {b.totalPresent}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {canManageSessions && !b.isActive && (
-                    <button
-                      onClick={() => handleActivateBlock(b.id)}
-                      className="flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-brand bg-brand-soft border border-brand-line rounded hover:bg-brand-soft"
-                    >
-                      <Play className="w-3 h-3" /> Set Active
-                    </button>
-                  )}
-                  {canManageSessions && b.isActive && (
-                    <button
-                      onClick={() => handleCloseBlock(b.id)}
-                      className="flex items-center gap-1 px-2.5 py-1 text-sm font-medium text-ink bg-tint hover:bg-line rounded"
-                    >
-                      Close Block
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: AUDIT TRAIL LOGS */}
-      {subTab === 'audit' && fullAccess && (
-        <div className="bg-white border border-line rounded-xl p-5 space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-line">
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Immutable Operations Audit Trail</h3>
-              <p className="text-[13px] text-soft">
-                Every scan, manual change, session switch and certificate action is recorded here.
-              </p>
-            </div>
-            <span className="text-sm font-mono text-soft">{auditLogs.length} Records</span>
-          </div>
-
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {auditLogs.map((log) => (
-              <div
-                key={log.id}
-                className="p-3 bg-wash border border-line rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[13px] text-brand font-semibold">
-                      [{log.actionType}]
-                    </span>
-                    <span className="text-ink font-medium">{log.attendeeName || log.blockTitle || 'Event Level'}</span>
-                  </div>
-                  <p className="text-[13px] text-soft mt-0.5">
-                    {log.reason} {log.details ? `— ${log.details}` : ''}
-                  </p>
-                  <p className="text-[13px] text-soft mt-0.5 font-mono">
-                    Actor: {log.actorName} ({log.actorRole}) • Source: {log.source}
-                  </p>
-                </div>
-                <span className="text-[13px] font-mono text-soft shrink-0">
-                  {formatDateTime(log.timestamp)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* CREATE BLOCK MODAL */}
-      <Modal
-        isOpen={showAddBlockModal}
-        onClose={() => setShowAddBlockModal(false)}
-        title="Add Dynamic Attendance Block"
-        subtitle="Define a new trackable session checkpoint"
-        maxWidth="md"
-      >
-        <form onSubmit={handleCreateBlockSubmit} className="space-y-4 text-sm">
-          <div>
-            <label className="block text-ink mb-1">Block Title *</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Afternoon Keynote & Fireside"
-              value={newBlockTitle}
-              onChange={(e) => setNewBlockTitle(e.target.value)}
-              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-ink mb-1">Start Time</label>
-              <input
-                type="text"
-                value={newBlockStart}
-                onChange={(e) => setNewBlockStart(e.target.value)}
-                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-ink mb-1">End Time</label>
-              <input
-                type="text"
-                value={newBlockEnd}
-                onChange={(e) => setNewBlockEnd(e.target.value)}
-                className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowAddBlockModal(false)}
-              className="px-3 py-1.5 text-sm text-soft bg-tint rounded"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded"
-            >
-              Save Block
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* MASS ATTENDANCE MODAL */}
-      <Modal
-        isOpen={showMassModal}
-        onClose={() => setShowMassModal(false)}
-        title="Execute Mass Attendance"
-        subtitle={`Session Target: ${activeBlock?.title || 'Active Block'}`}
-        maxWidth="md"
-      >
-        <form onSubmit={handleMassAttendanceSubmit} className="space-y-4 text-sm">
-          <div className="p-3 bg-warn-soft border border-warn-line rounded-xl text-warn">
-            <p className="font-semibold text-sm">Audit Protection Warning</p>
-            <p className="text-[13px] text-warn mt-0.5">
-              Bulk actions require a verifiable justification reason and are permanently preserved in the event audit trail.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-ink mb-1">Action Type</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setMassAction('MARK_PRESENT')}
-                className={`p-2 rounded border text-center ${
-                  massAction === 'MARK_PRESENT'
-                    ? 'bg-brand-soft border-brand-line text-brand'
-                    : 'bg-wash border-line text-soft'
-                }`}
-              >
-                Mark Filtered Present
-              </button>
-              {fullAccess && (
-                <button
-                  type="button"
-                  onClick={() => setMassAction('UNMARK')}
-                  className={`p-2 rounded border text-center ${
-                    massAction === 'UNMARK'
-                      ? 'bg-bad-soft border-bad-line text-bad'
-                      : 'bg-wash border-line text-soft'
-                  }`}
-                >
-                  Unmark Filtered
-                </button>
+          {dropOff && dropOff.blockStats.length > 0 && (
+            <section>
+              <h3 className="font-semibold">Turnout by session</h3>
+              {dropOff.checkedInCount > 0 && (
+                <p className="text-soft">
+                  {dropOff.overallRetentionPct}% of the people who checked in were at the last session.
+                </p>
               )}
-            </div>
-          </div>
+              <ul className="mt-2 divide-y divide-line border-y border-line">
+                {dropOff.blockStats.map((bs) => (
+                  <li key={bs.blockId} className="py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 break-words">{bs.title}</span>
+                      <span className="shrink-0 tabular-nums">
+                        <span className="font-semibold">{bs.presentCount}</span>{' '}
+                        <span className="text-soft">present, {bs.retentionFromPreviousPct}%</span>
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 bg-tint rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-brand rounded-full transition-[width] duration-500"
+                        style={{ width: `${Math.min(100, bs.retentionFromPreviousPct)}%` }}
+                      />
+                    </div>
+                    {bs.dropOffFromPreviousCount > 0 && <p className="mt-1 text-sm text-soft">{bs.dropOffSummary}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-          <div>
-            <label className="block text-ink mb-1">Target Department Filter</label>
+          {fullAccess && auditLogs.length > 0 && (
+            <section>
+              <h3 className="font-semibold">Latest activity</h3>
+              <ul className="mt-2 divide-y divide-line border-y border-line">
+                {auditLogs.slice(0, 6).map((log) => (
+                  <li key={log.id} className="py-3 flex items-baseline justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words">{log.attendeeName || log.reason}</p>
+                      <p className="text-sm text-soft">
+                        {sentenceCase(log.actionType)}, by {log.actorName}
+                      </p>
+                    </div>
+                    <span className="text-sm text-soft shrink-0">{formatDateTime(log.timestamp)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+
+      {subTab === 'matrix' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="search"
+              aria-label="Search attendees"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Name, booking ID or team"
+              className="field sm:flex-1"
+            />
             <select
-              value={massFilterDept}
-              onChange={(e) => setMassFilterDept(e.target.value)}
-              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
+              aria-label="Department"
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+              className="field flex-1 sm:flex-none sm:w-auto"
             >
-              <option value="ALL">All Approved Attendees</option>
+              <option value="ALL">All departments</option>
               {departments.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
               ))}
             </select>
+            {activeBlock && canMassMark && (
+              <button onClick={() => setShowMassModal(true)} className="btn btn-quiet">
+                Mark a group
+              </button>
+            )}
           </div>
 
-          <div>
-            <label className="block text-ink mb-1">Audit Justification Reason *</label>
+          {filteredRegistrations.length === 0 ? (
+            <p className="py-10 text-center text-soft">
+              {registrations.length === 0 ? 'Nobody has registered yet.' : 'Nobody matches that search.'}
+            </p>
+          ) : (
+            <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+              <table className="w-full text-left border-y border-line">
+                <thead className="text-sm text-soft">
+                  <tr>
+                    <th className="py-2.5 pr-4 font-medium">Name</th>
+                    <th className="py-2.5 pr-4 font-medium">Venue</th>
+                    {blocks.map((b) => (
+                      <th key={b.id} className="py-2.5 pr-4 font-medium min-w-28 align-top">
+                        {b.title}
+                      </th>
+                    ))}
+                    <th className="py-2.5 font-medium text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line border-t border-line">
+                  {filteredRegistrations.map((reg) => {
+                    const attendedCount = records.filter(
+                      (r) => r.registrationId === reg.id && r.status === 'PRESENT'
+                    ).length;
+                    const pct = blocks.length > 0 ? Math.round((attendedCount / blocks.length) * 100) : 0;
+
+                    return (
+                      <tr key={reg.id}>
+                        <td className="py-3 pr-4 min-w-40">
+                          <p className="font-semibold">{reg.attendeeName}</p>
+                          <p className="text-sm text-soft">{reg.bookingId}</p>
+                          <p className="text-sm text-soft">
+                            {reg.ticketName}
+                            {reg.teamName && `, team ${reg.teamName}`}
+                          </p>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <Badge status={reg.physicalStatus} />
+                        </td>
+                        {blocks.map((b) => {
+                          const isPresent = records.some(
+                            (r) => r.attendanceBlockId === b.id && r.registrationId === reg.id && r.status === 'PRESENT'
+                          );
+                          return (
+                            <td key={b.id} className={`py-3 pr-4 ${isPresent ? 'text-good font-semibold' : 'text-soft'}`}>
+                              {isPresent ? 'Present' : 'Absent'}
+                            </td>
+                          );
+                        })}
+                        <td className="py-3 text-right whitespace-nowrap tabular-nums">
+                          {attendedCount} of {blocks.length} <span className="text-soft">({pct}%)</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'blocks' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-soft">Start a session, and every scan marks people present in it.</p>
+            {canManageSessions && (
+              <button onClick={() => setShowAddBlockModal(true)} className="btn btn-primary shrink-0">
+                <Plus className="w-4 h-4" /> Add session
+              </button>
+            )}
+          </div>
+
+          <ul className="divide-y divide-line border-y border-line">
+            {blocks.map((b) => (
+              <li key={b.id} className="py-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className={`font-semibold break-words ${b.isClosed ? 'text-soft' : ''}`}>{b.title}</h3>
+                  <p className="text-soft">
+                    {shortTime(b.startTime)} to {shortTime(b.endTime)}, {b.totalPresent} present
+                  </p>
+                  {b.isActive && <p className="text-sm font-semibold text-good">Running now</p>}
+                  {b.isClosed && <p className="text-sm text-soft">Ended</p>}
+                </div>
+                {canManageSessions &&
+                  (b.isActive ? (
+                    <button onClick={() => handleCloseBlock(b.id)} className="btn btn-quiet shrink-0">
+                      End
+                    </button>
+                  ) : (
+                    <button onClick={() => handleActivateBlock(b.id)} className="btn btn-soft shrink-0">
+                      Start
+                    </button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {subTab === 'audit' && fullAccess && (
+        <div>
+          <p className="text-soft">Every scan, manual change, session change and certificate action is recorded here.</p>
+          <ul className="mt-4 divide-y divide-line border-y border-line">
+            {auditLogs.map((log) => (
+              <li key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-x-4">
+                <div className="min-w-0">
+                  <p className="break-words">
+                    <span className="font-semibold">{sentenceCase(log.actionType)}</span>:{' '}
+                    {log.attendeeName || log.blockTitle || 'whole event'}
+                  </p>
+                  <p className="text-sm text-soft break-words">
+                    {log.reason}
+                    {log.details && ` (${log.details})`}
+                  </p>
+                  <p className="text-sm text-soft">
+                    {log.actorName}, {sentenceCase(log.actorRole).toLowerCase()}, using {sentenceCase(log.source).toLowerCase()}
+                  </p>
+                </div>
+                <span className="text-sm text-soft shrink-0">{formatDateTime(log.timestamp)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <Modal
+        isOpen={showAddBlockModal}
+        onClose={() => setShowAddBlockModal(false)}
+        title="Add a session"
+        maxWidth="md"
+      >
+        <form onSubmit={handleCreateBlockSubmit} className="space-y-4">
+          <label className="block">
+            <span className="block font-medium mb-1">Name</span>
+            <input
+              type="text"
+              required
+              placeholder="Afternoon talk"
+              value={newBlockTitle}
+              onChange={(e) => setNewBlockTitle(e.target.value)}
+              className="field"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="block font-medium mb-1">Starts</span>
+              <input type="text" value={newBlockStart} onChange={(e) => setNewBlockStart(e.target.value)} className="field" />
+            </label>
+            <label className="block">
+              <span className="block font-medium mb-1">Ends</span>
+              <input type="text" value={newBlockEnd} onChange={(e) => setNewBlockEnd(e.target.value)} className="field" />
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setShowAddBlockModal(false)} className="btn btn-quiet">
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Add session
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={showMassModal}
+        onClose={() => setShowMassModal(false)}
+        title="Mark a group"
+        subtitle={activeBlock?.title}
+        maxWidth="md"
+      >
+        <form onSubmit={handleMassAttendanceSubmit} className="space-y-4">
+          <fieldset>
+            <legend className="font-medium">Mark them as</legend>
+            <label className="flex items-center gap-3 min-h-11 cursor-pointer">
+              <input
+                type="radio"
+                name="mass-action"
+                checked={massAction === 'MARK_PRESENT'}
+                onChange={() => setMassAction('MARK_PRESENT')}
+                className="w-5 h-5 accent-brand"
+              />
+              Present
+            </label>
+            {fullAccess && (
+              <label className="flex items-center gap-3 min-h-11 cursor-pointer">
+                <input
+                  type="radio"
+                  name="mass-action"
+                  checked={massAction === 'UNMARK'}
+                  onChange={() => setMassAction('UNMARK')}
+                  className="w-5 h-5 accent-brand"
+                />
+                Not present
+              </label>
+            )}
+          </fieldset>
+
+          <label className="block">
+            <span className="block font-medium mb-1">Who</span>
+            <select value={massFilterDept} onChange={(e) => setMassFilterDept(e.target.value)} className="field">
+              <option value="ALL">Everyone approved</option>
+              {departments.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="block font-medium mb-1">Reason</span>
             <textarea
               rows={2}
               required
               value={massReason}
               onChange={(e) => setMassReason(e.target.value)}
-              className="w-full px-3 py-2 bg-wash border border-line rounded-xl text-ink"
-              placeholder="e.g. Auditorium roll call completed by floor managers."
+              className="field"
             />
-          </div>
+            <span className="block mt-1 text-sm text-soft">Saved in the event's history with your name.</span>
+          </label>
 
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowMassModal(false)}
-              className="px-3 py-1.5 text-sm text-soft bg-tint rounded"
-            >
+            <button type="button" onClick={() => setShowMassModal(false)} className="btn btn-quiet">
               Cancel
             </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded"
-            >
-              Confirm & Execute
+            <button type="submit" className="btn btn-primary">
+              Apply
             </button>
           </div>
         </form>

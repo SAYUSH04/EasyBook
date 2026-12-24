@@ -40,6 +40,12 @@ export function formatCurrency(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`;
 }
 
+/** NOT_CHECKED_IN reads as "Not checked in". */
+export function sentenceCase(status: string): string {
+  const words = status.replace(/_/g, ' ').toLowerCase().replace(/\bre (?=ent)/, 're-').replace(/\bqr\b/, 'QR');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function getStatusColor(status: string): { bg: string; text: string; border: string } {
   const good = { bg: 'bg-good-soft', text: 'text-good', border: 'border-transparent' };
   const warn = { bg: 'bg-warn-soft', text: 'text-warn', border: 'border-transparent' };

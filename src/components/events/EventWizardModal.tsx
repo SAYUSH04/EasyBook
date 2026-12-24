@@ -1,19 +1,5 @@
 import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  AlertTriangle,
-  Calendar,
-  MapPin,
-  Ticket,
-  Clock,
-  Award,
-  Layers,
-  Sparkles,
-  ArrowRight,
-  ArrowLeft,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { CertificateFields, certificateSettingsError } from './CertificateFields';
 import { CertificateSettings, EventItem, TicketType } from '../../types';
@@ -23,6 +9,7 @@ import { createAttendanceBlock } from '../../services/attendanceService';
 import { isValidUpiId, savePaymentSettings } from '../../services/paymentService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { useAuth } from '../../context/AuthContext';
+import { formatCurrency, formatDate } from '../../utils/formatters';
 
 interface EventWizardModalProps {
   isOpen: boolean;
@@ -36,6 +23,8 @@ function daysFromNow(days: number): string {
   d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+const STEPS = ['Basics', 'Date and place', 'Registration', 'Ticket', 'Sessions', 'Certificates', 'Review'];
 
 export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   isOpen,
@@ -74,7 +63,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
   // Tickets
   const [ticketName, setTicketName] = useState('General Admission');
-  const [ticketPrice, setTicketPrice] = useState<number>(0); // Commission-free 0 INR
+  const [ticketPrice, setTicketPrice] = useState<number>(0); 
   const [ticketCapacity, setTicketCapacity] = useState<number>(200);
 
   const [upiId, setUpiId] = useState('');
@@ -83,9 +72,9 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
   // Attendance Blocks
   const [blocks, setBlocks] = useState<Array<{ title: string; startTime: string; endTime: string }>>([
-    { title: 'Block 1: Check-in & Keynote', startTime: '09:00 AM', endTime: '10:30 AM' },
-    { title: 'Block 2: Mentor Review & Architecture', startTime: '11:30 AM', endTime: '02:00 PM' },
-    { title: 'Block 3: Prototype Demo & Pitch', startTime: '03:00 PM', endTime: '05:30 PM' },
+    { title: 'Morning session', startTime: '09:00 AM', endTime: '10:30 AM' },
+    { title: 'Midday session', startTime: '11:30 AM', endTime: '02:00 PM' },
+    { title: 'Afternoon session', startTime: '03:00 PM', endTime: '05:30 PM' },
   ]);
 
   // Certificate Settings
@@ -103,7 +92,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
     setBlocks([
       ...blocks,
       {
-        title: `Block ${blocks.length + 1}: Checkpoint Session`,
+        title: `Session ${blocks.length + 1}`,
         startTime: '02:00 PM',
         endTime: '04:00 PM',
       },
@@ -129,14 +118,14 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
   // Readiness Checklist checks
   const checks = [
-    { label: 'Event Details & Scope Defined', valid: !!name && !!organizerName.trim() && !!description },
-    { label: 'High-Resolution Banner URL Provided', valid: !!banner },
-    { label: 'Venue and Schedule Configured', valid: !!date && !!venue },
-    { label: 'Registration Capacity & Rules Set', valid: capacity > 0 },
-    { label: 'Commission-Free Ticket Configured', valid: !!ticketName && ticketCapacity > 0 },
-    { label: 'UPI ID Added for the Paid Ticket', valid: !(ticketPrice > 0) || upiReady },
-    { label: 'Session Attendance Blocks Configured', valid: blocks.length >= 1 },
-    { label: 'Verifiable E-Certificate Rules Defined', valid: !certificateSettingsError(certificate, blocks.length) },
+    { label: 'Name, organizer and description', valid: !!name && !!organizerName.trim() && !!description },
+    { label: 'Banner image', valid: !!banner },
+    { label: 'Date and venue', valid: !!date && !!venue },
+    { label: 'Number of seats', valid: capacity > 0 },
+    { label: 'Ticket', valid: !!ticketName && ticketCapacity > 0 },
+    { label: 'UPI ID for the paid ticket', valid: !(ticketPrice > 0) || upiReady },
+    { label: 'At least one session', valid: blocks.length >= 1 },
+    { label: 'Certificate rule', valid: !certificateSettingsError(certificate, blocks.length) },
   ];
 
   const allPassed = checks.every((c) => c.valid);
@@ -190,7 +179,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
       await createTicket({
         eventId: newEvt.id,
         name: ticketName,
-        description: 'General pass with 100% direct revenue (₹0 EasyBook commission)',
+        description: 'Entry to the event',
         price: ticketPrice,
         capacity: ticketCapacity,
         saleStart: new Date().toISOString(),
@@ -231,48 +220,30 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Create New Event — Operations Wizard"
-      subtitle={`Step ${currentStep} of 7 • Multi-Session Lifecycle Builder`}
+      title="New event"
+      subtitle={`Step ${currentStep} of 7: ${STEPS[currentStep - 1]}`}
       maxWidth="2xl"
     >
       {errorMsg && (
-        <div className="mb-4 p-3 bg-bad-soft border border-bad-line rounded-xl text-bad text-sm">{errorMsg}</div>
+        <div className="mb-4 p-3 bg-bad-soft rounded-[10px] text-bad">{errorMsg}</div>
       )}
 
-      {/* Wizard Progress Stepper */}
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-line text-[13px] overflow-x-auto gap-2">
-        {[
-          { num: 1, label: 'Basics' },
-          { num: 2, label: 'Schedule' },
-          { num: 3, label: 'Registration' },
-          { num: 4, label: 'Tickets' },
-          { num: 5, label: 'Sessions' },
-          { num: 6, label: 'Certificates' },
-          { num: 7, label: 'Checklist' },
-        ].map((s) => (
+      <div className="flex gap-1.5 mb-3">
+        {STEPS.map((label, i) => (
           <button
-            key={s.num}
-            onClick={() => setCurrentStep(s.num)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors shrink-0 ${
-              currentStep === s.num
-                ? 'bg-brand-soft text-brand border border-brand-line font-semibold'
-                : currentStep > s.num
-                ? 'text-ink hover:text-ink'
-                : 'text-soft'
-            }`}
+            key={label}
+            type="button"
+            onClick={() => setCurrentStep(i + 1)}
+            aria-label={`Step ${i + 1}: ${label}`}
+            aria-current={currentStep === i + 1 ? 'step' : undefined}
+            title={label}
+            className="group flex-1 h-8 flex items-center"
           >
             <span
-              className={`w-4 h-4 rounded-full flex items-center justify-center text-[13px] ${
-                currentStep === s.num
-                  ? 'bg-brand text-white font-bold'
-                  : currentStep > s.num
-                  ? 'bg-line text-ink'
-                  : 'bg-tint text-soft'
+              className={`block w-full h-1 rounded-full transition-colors ${
+                i < currentStep ? 'bg-brand' : 'bg-line group-hover:bg-brand-line'
               }`}
-            >
-              {s.num}
-            </span>
-            <span>{s.label}</span>
+            />
           </button>
         ))}
       </div>
@@ -281,38 +252,40 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
       {currentStep === 1 && (
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">
-              Event Name <span className="text-brand">*</span>
+            <label htmlFor="wizard-f1" className="block font-medium mb-1">
+              Event name
             </label>
             <input
+              id="wizard-f1"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
-              placeholder="e.g. Smart India Hackathon Regional Prelims"
+              className="field"
+              placeholder="Spring tech meetup"
             />
           </div>
 
           <div>
-            <label htmlFor="organizer-name" className="block text-sm font-medium text-ink mb-1">
-              Organizer Name <span className="text-brand">*</span>
+            <label htmlFor="organizer-name" className="block font-medium mb-1">
+              Organizer name
             </label>
             <input
               id="organizer-name"
               type="text"
               value={organizerName}
               onChange={(e) => setOrganizerName(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              className="field"
               placeholder="Your club, college or company. Shown on passes and certificates."
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">Category</label>
+            <label htmlFor="wizard-f2" className="block font-medium mb-1">Category</label>
             <select
+              id="wizard-f2"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              className="field"
             >
               <option value="Hackathon & Competitions">Hackathon & Competitions</option>
               <option value="Engineering & Tech Conference">Engineering & Tech Conference</option>
@@ -323,28 +296,30 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">Description</label>
+            <label htmlFor="wizard-f3" className="block font-medium mb-1">Description</label>
             <textarea
+              id="wizard-f3"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              className="field"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">Banner Image URL</label>
+            <label htmlFor="wizard-f4" className="block font-medium mb-1">Banner image link</label>
             <input
+              id="wizard-f4"
               type="text"
               value={banner}
               onChange={(e) => setBanner(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              className="field"
             />
             {banner && (
               <img
                 src={banner}
                 alt="preview"
-                className="mt-2 w-full h-28 object-cover rounded-xl border border-line"
+                className="mt-2 w-full h-28 object-cover rounded-[10px]"
               />
             )}
           </div>
@@ -356,22 +331,24 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Event Date</label>
+              <label htmlFor="wizard-f5" className="block font-medium mb-1">Date</label>
               <input
+                id="wizard-f5"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Event Mode</label>
+              <label htmlFor="wizard-f6" className="block font-medium mb-1">Where people join</label>
               <select
+                id="wizard-f6"
                 value={eventMode}
                 onChange={(e) => setEventMode(e.target.value as any)}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               >
-                <option value="IN_PERSON">In-Person</option>
+                <option value="IN_PERSON">In person</option>
                 <option value="HYBRID">Hybrid</option>
                 <option value="ONLINE">Online</option>
               </select>
@@ -380,43 +357,47 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Start Time</label>
+              <label htmlFor="wizard-f7" className="block font-medium mb-1">Starts</label>
               <input
+                id="wizard-f7"
                 type="text"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">End Time</label>
+              <label htmlFor="wizard-f8" className="block font-medium mb-1">Ends</label>
               <input
+                id="wizard-f8"
                 type="text"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">Venue / Auditorium</label>
+            <label htmlFor="wizard-f9" className="block font-medium mb-1">Venue</label>
             <input
+              id="wizard-f9"
               type="text"
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
-              placeholder="Auditorium Complex or Hall name"
+              className="field"
+              placeholder="Main hall, Block B"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">City / Region</label>
+            <label htmlFor="wizard-f10" className="block font-medium mb-1">City</label>
             <input
+              id="wizard-f10"
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              className="field"
             />
           </div>
         </div>
@@ -427,134 +408,133 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Total Capacity</label>
+              <label htmlFor="wizard-f11" className="block font-medium mb-1">Total seats</label>
               <input
+                id="wizard-f11"
                 type="number"
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value))}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Deadline</label>
+              <label htmlFor="wizard-f12" className="block font-medium mb-1">Registration closes</label>
               <input
+                id="wizard-f12"
                 type="datetime-local"
                 value={registrationDeadline}
                 onChange={(e) => setRegistrationDeadline(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
           </div>
 
-          {/* Team configuration toggle */}
-          <div className="p-3 bg-wash border border-line rounded-xl space-y-2">
-            <label className="flex items-center justify-between cursor-pointer">
-              <span className="text-sm font-medium text-ink">Enable Team / Group Registrations</span>
-              <input
-                type="checkbox"
-                checked={isTeamEvent}
-                onChange={(e) => setIsTeamEvent(e.target.checked)}
-                className="rounded accent-brand"
-              />
-            </label>
-            {isTeamEvent && (
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-line">
-                <div>
-                  <label className="block text-[13px] text-soft mb-1">Min Team Members</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={minTeamSize}
-                    onChange={(e) => setMinTeamSize(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border border-line rounded text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] text-soft mb-1">Max Team Members</label>
-                  <input
-                    type="number"
-                    min={minTeamSize}
-                    value={maxTeamSize}
-                    onChange={(e) => setMaxTeamSize(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white border border-line rounded text-ink"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex items-center gap-2 p-3 bg-wash border border-line rounded-xl cursor-pointer">
+          <div className="divide-y divide-line border-y border-line">
+            <label className="py-3 flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={approvalRequired}
                 onChange={(e) => setApprovalRequired(e.target.checked)}
-                className="rounded accent-brand"
+                className="w-5 h-5 mt-0.5 accent-brand shrink-0"
               />
-              <div>
-                <p className="text-sm font-medium text-ink">Require Manual Approval</p>
-                <p className="text-[13px] text-soft">Applications start as PENDING</p>
-              </div>
+              <span>
+                <span className="block font-medium">Approve each person yourself</span>
+                <span className="block text-soft">Their seat waits until you approve it.</span>
+              </span>
             </label>
-
-            <label className="flex items-center gap-2 p-3 bg-wash border border-line rounded-xl cursor-pointer">
+            <label className="py-3 flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={waitlistEnabled}
                 onChange={(e) => setWaitlistEnabled(e.target.checked)}
-                className="rounded accent-brand"
+                className="w-5 h-5 mt-0.5 accent-brand shrink-0"
               />
-              <div>
-                <p className="text-sm font-medium text-ink">Waitlist</p>
-                <p className="text-[13px] text-soft">Join when full; you promote people</p>
-              </div>
+              <span>
+                <span className="block font-medium">Waitlist</span>
+                <span className="block text-soft">When the event is full, people can queue for a seat.</span>
+              </span>
+            </label>
+            <label className="py-3 flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isTeamEvent}
+                onChange={(e) => setIsTeamEvent(e.target.checked)}
+                className="w-5 h-5 mt-0.5 accent-brand shrink-0"
+              />
+              <span>
+                <span className="block font-medium">People register as teams</span>
+                <span className="block text-soft">One person books for the whole team.</span>
+              </span>
             </label>
           </div>
+
+          {isTeamEvent && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="wizard-min-team" className="block font-medium mb-1">Smallest team</label>
+                <input
+                  id="wizard-min-team"
+                  type="number"
+                  min={1}
+                  value={minTeamSize}
+                  onChange={(e) => setMinTeamSize(Number(e.target.value))}
+                  className="field"
+                />
+              </div>
+              <div>
+                <label htmlFor="wizard-max-team" className="block font-medium mb-1">Largest team</label>
+                <input
+                  id="wizard-max-team"
+                  type="number"
+                  min={minTeamSize}
+                  value={maxTeamSize}
+                  onChange={(e) => setMaxTeamSize(Number(e.target.value))}
+                  className="field"
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* STEP 4: TICKETS */}
       {currentStep === 4 && (
         <div className="space-y-4">
-          <div className="p-3 bg-brand-soft border border-brand-line rounded-xl text-sm text-brand">
-            <p className="font-semibold">EasyBook 0% Commission Policy</p>
-            <p className="text-[13px] text-brand mt-0.5">
-              100% of the ticket price goes directly to your organization. Free events have ₹0 cost.
-            </p>
-          </div>
-
           <div>
-            <label className="block text-sm font-medium text-ink mb-1">Ticket Tier Name</label>
+            <label htmlFor="wizard-f13" className="block font-medium mb-1">Ticket name</label>
             <input
+              id="wizard-f13"
               type="text"
               value={ticketName}
               onChange={(e) => setTicketName(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              className="field"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">
-                Price (INR ₹)
+              <label htmlFor="wizard-f14" className="block font-medium mb-1">
+                Price in rupees
               </label>
               <input
+                id="wizard-f14"
                 type="number"
                 min={0}
                 value={ticketPrice}
                 onChange={(e) => setTicketPrice(Number(e.target.value))}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
-              <span className="text-[13px] text-soft">Set 0 for free community pass</span>
+              <span className="text-sm text-soft">0 makes it free</span>
             </div>
             <div>
-              <label className="block text-sm font-medium text-ink mb-1">Allocation Capacity</label>
+              <label htmlFor="wizard-f15" className="block font-medium mb-1">Seats on this ticket</label>
               <input
+                id="wizard-f15"
                 type="number"
                 min={1}
                 value={ticketCapacity}
                 onChange={(e) => setTicketCapacity(Number(e.target.value))}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
           </div>
@@ -565,95 +545,87 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         <div className="mt-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="wizard-upi" className="block text-sm font-medium text-ink mb-1">UPI ID that receives the money</label>
+              <label htmlFor="wizard-upi" className="block font-medium mb-1">UPI ID that receives the money</label>
               <input
                 id="wizard-upi"
                 type="text"
                 value={upiId}
                 onChange={(e) => setUpiId(e.target.value)}
                 placeholder="name@bank"
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
             <div>
-              <label htmlFor="wizard-payee" className="block text-sm font-medium text-ink mb-1">Name on that UPI account</label>
+              <label htmlFor="wizard-payee" className="block font-medium mb-1">Name on that UPI account</label>
               <input
                 id="wizard-payee"
                 type="text"
                 maxLength={100}
                 value={payeeName}
                 onChange={(e) => setPayeeName(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+                className="field"
               />
             </div>
           </div>
-          <p className="text-[13px] text-soft">
+          <p className="text-sm text-soft">
             Attendees pay this UPI ID directly by QR code and enter their reference number. You confirm each payment in the
             Payments tab, and only then is their pass issued.
           </p>
-          {upiId && !isValidUpiId(upiId) && <p className="text-[13px] text-bad">This does not look like a UPI ID. Example: name@okaxis</p>}
+          {upiId && !isValidUpiId(upiId) && <p className="text-sm text-bad">This does not look like a UPI ID. Example: name@okaxis</p>}
         </div>
       )}
 
-      {/* STEP 5: DYNAMIC ATTENDANCE BLOCKS */}
+      {/* STEP 5: SESSIONS */}
       {currentStep === 5 && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-sm font-semibold text-ink">Dynamic Attendance Blocks</h4>
-              <p className="text-[13px] text-soft">
-                Attendance is session-aware. Scans record into the active block.
-              </p>
-            </div>
-            <button
-              onClick={addBlock}
-              className="flex items-center gap-1 px-2.5 py-1 text-sm text-brand bg-brand-soft border border-brand-line rounded hover:bg-brand-soft"
-            >
-              <Plus className="w-3 h-3" /> Add Block
-            </button>
-          </div>
-
-          <div className="space-y-2 max-h-60 overflow-y-auto">
+          <p className="text-soft">Attendance is taken at each session. A short event needs only one.</p>
+          <ul className="divide-y divide-line border-y border-line">
             {blocks.map((b, idx) => (
-              <div
-                key={idx}
-                className="p-3 bg-wash border border-line rounded-xl flex items-center gap-3 text-sm"
-              >
-                <span className="w-5 h-5 rounded-full bg-tint text-ink flex items-center justify-center text-[13px] font-mono shrink-0">
-                  {idx + 1}
-                </span>
-                <input
-                  type="text"
-                  value={b.title}
-                  onChange={(e) => updateBlock(idx, 'title', e.target.value)}
-                  className="flex-1 px-2.5 py-1 text-sm bg-white border border-line rounded text-ink"
-                  placeholder="Block Title"
-                />
-                <input
-                  type="text"
-                  value={b.startTime}
-                  onChange={(e) => updateBlock(idx, 'startTime', e.target.value)}
-                  className="w-24 px-2 py-1 text-sm bg-white border border-line rounded text-ink"
-                  placeholder="09:00 AM"
-                />
-                <input
-                  type="text"
-                  value={b.endTime}
-                  onChange={(e) => updateBlock(idx, 'endTime', e.target.value)}
-                  className="w-24 px-2 py-1 text-sm bg-white border border-line rounded text-ink"
-                  placeholder="10:30 AM"
-                />
-                {blocks.length > 1 && (
-                  <button
-                    onClick={() => removeBlock(idx)}
-                    className="p-1 text-soft hover:text-bad"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
+              <li key={idx} className="py-4 space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    aria-label={`Name of session ${idx + 1}`}
+                    value={b.title}
+                    onChange={(e) => updateBlock(idx, 'title', e.target.value)}
+                    className="field"
+                  />
+                  {blocks.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeBlock(idx)}
+                      aria-label={`Remove session ${idx + 1}`}
+                      className="btn btn-quiet px-3 shrink-0 text-soft hover:text-bad"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label={`Session ${idx + 1} starts`}
+                    value={b.startTime}
+                    onChange={(e) => updateBlock(idx, 'startTime', e.target.value)}
+                    className="field"
+                    placeholder="09:00 AM"
+                  />
+                  <span className="text-soft">to</span>
+                  <input
+                    type="text"
+                    aria-label={`Session ${idx + 1} ends`}
+                    value={b.endTime}
+                    onChange={(e) => updateBlock(idx, 'endTime', e.target.value)}
+                    className="field"
+                    placeholder="10:30 AM"
+                  />
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
+          <button type="button" onClick={addBlock} className="btn btn-soft">
+            <Plus className="w-4 h-4" /> Add session
+          </button>
         </div>
       )}
 
@@ -662,82 +634,66 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         <CertificateFields value={certificate} onChange={setCertificate} sessionCount={blocks.length} />
       )}
 
-      {/* STEP 7: READINESS CHECKLIST */}
+      {/* STEP 7: REVIEW */}
       {currentStep === 7 && (
-        <div className="space-y-4">
-          <div className="p-3 bg-wash border border-line rounded-xl">
-            <h4 className="text-sm font-semibold text-ink mb-2">Event Pre-Flight Readiness Checklist</h4>
-            <div className="space-y-2">
-              {checks.map((c, i) => (
-                <div key={i} className="flex items-center justify-between text-sm py-1">
-                  <span className="text-ink">{c.label}</span>
-                  {c.valid ? (
-                    <span className="flex items-center gap-1 text-brand font-medium text-[13px]">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Ready
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 text-warn font-medium text-[13px]">
-                      <AlertTriangle className="w-3.5 h-3.5" /> Needs Attention
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="space-y-6">
+          <dl className="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2">
+            <dt className="text-soft">Event</dt>
+            <dd className="font-semibold break-words">{name || 'No name yet'}</dd>
+            <dt className="text-soft">When</dt>
+            <dd>{formatDate(date)}</dd>
+            <dt className="text-soft">Where</dt>
+            <dd className="break-words">{[venue, location].filter(Boolean).join(', ') || 'No venue yet'}</dd>
+            <dt className="text-soft">Ticket</dt>
+            <dd className="break-words">
+              {ticketName}, {formatCurrency(ticketPrice)}
+            </dd>
+            <dt className="text-soft">Sessions</dt>
+            <dd>{blocks.length}</dd>
+          </dl>
 
-          <div className="p-3 bg-white border border-line rounded-xl text-sm space-y-1">
-            <p className="text-ink">
-              <span className="text-soft">Event:</span> {name}
-            </p>
-            <p className="text-ink">
-              <span className="text-soft">Venue:</span> {venue}, {location} ({date})
-            </p>
-            <p className="text-ink">
-              <span className="text-soft">Attendance Blocks:</span> {blocks.length} sessions defined
-            </p>
-            <p className="text-ink">
-              <span className="text-soft">Ticket:</span> {ticketName} (₹{ticketPrice})
-            </p>
-          </div>
+          <ul className="divide-y divide-line border-y border-line">
+            {checks.map((c) => (
+              <li key={c.label} className="py-2.5 flex items-center justify-between gap-3">
+                <span>{c.label}</span>
+                {c.valid ? (
+                  <CheckCircle2 role="img" aria-label="Ready" className="w-5 h-5 text-good shrink-0" />
+                ) : (
+                  <span className="flex items-center gap-1.5 text-warn font-medium shrink-0">
+                    <AlertTriangle className="w-4 h-4" /> Missing
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {/* Wizard Footer Controls */}
-      <div className="mt-6 pt-4 border-t border-line flex items-center justify-between">
+      <div className="mt-6 pt-4 border-t border-line flex items-center justify-between gap-2">
         {currentStep > 1 ? (
-          <button
-            onClick={() => setCurrentStep(currentStep - 1)}
-            className="flex items-center gap-1 px-3 py-1.5 text-sm text-ink hover:text-ink bg-tint rounded-xl"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Previous
+          <button type="button" onClick={() => setCurrentStep(currentStep - 1)} className="btn btn-quiet">
+            Back
           </button>
         ) : (
           <div />
         )}
 
         {currentStep < 7 ? (
-          <button
-            onClick={() => setCurrentStep(currentStep + 1)}
-            className="flex items-center gap-1 px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep rounded-xl transition-colors"
-          >
-            Continue <ArrowRight className="w-3.5 h-3.5" />
+          <button type="button" onClick={() => setCurrentStep(currentStep + 1)} className="btn btn-primary">
+            Continue
           </button>
         ) : (
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleFinish(false)}
-              disabled={submitting}
-              className="px-3 py-1.5 text-sm font-medium text-ink hover:text-ink bg-tint rounded-xl"
-            >
-              Save as Draft
+            <button type="button" onClick={() => handleFinish(false)} disabled={submitting} className="btn btn-quiet">
+              Save draft
             </button>
             <button
+              type="button"
               onClick={() => handleFinish(true)}
               disabled={submitting || !allPassed}
-              className="flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-40 rounded-xl transition-colors"
+              className="btn btn-primary"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              {submitting ? 'Publishing...' : 'Publish Event Live'}
+              {submitting ? 'Saving...' : 'Publish'}
             </button>
           </div>
         )}

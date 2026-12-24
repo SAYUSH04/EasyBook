@@ -6,11 +6,6 @@ import { EventDetails, updateEventDetails } from '../../services/eventService';
 import { fetchTicketsForEvent } from '../../services/bookingService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 
-const inputClass =
-  'w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line';
-const labelClass = 'block text-sm font-medium text-ink mb-1';
-const headingClass = 'text-sm font-semibold text-brand pt-2 border-t border-line';
-
 interface EventEditModalProps {
   event: EventItem;
   sessionCount: number;
@@ -56,13 +51,13 @@ export const EventEditModal: React.FC<EventEditModalProps> = ({ event, sessionCo
 
   const field = (key: 'name' | 'organizationName' | 'category' | 'banner' | 'date' | 'startTime' | 'endTime' | 'venue' | 'location' | 'registrationDeadline', label: string, type = 'text') => (
     <div>
-      <label htmlFor={`edit-${key}`} className={labelClass}>{label}</label>
+      <label htmlFor={`edit-${key}`} className="block font-medium mb-1">{label}</label>
       <input
         id={`edit-${key}`}
         type={type}
         value={form[key]}
         onChange={(e) => set({ [key]: e.target.value })}
-        className={inputClass}
+        className="field"
       />
     </div>
   );
@@ -115,13 +110,13 @@ export const EventEditModal: React.FC<EventEditModalProps> = ({ event, sessionCo
         {field('name', 'Event name')}
         {field('organizationName', 'Organizer name (shown on the event, passes and certificates)')}
         <div>
-          <label htmlFor="edit-description" className={labelClass}>Description</label>
+          <label htmlFor="edit-description" className="block font-medium mb-1">Description</label>
           <textarea
             id="edit-description"
             rows={3}
             value={form.description}
             onChange={(e) => set({ description: e.target.value })}
-            className={inputClass}
+            className="field"
           />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -129,7 +124,7 @@ export const EventEditModal: React.FC<EventEditModalProps> = ({ event, sessionCo
           {field('banner', 'Banner image URL')}
         </div>
 
-        <h4 className={headingClass}>Date and place</h4>
+        <h3 className="text-lg font-semibold pt-5 border-t border-line">Date and place</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {field('date', 'Date', 'date')}
           {field('startTime', 'Starts')}
@@ -139,12 +134,12 @@ export const EventEditModal: React.FC<EventEditModalProps> = ({ event, sessionCo
           {field('venue', 'Venue')}
           {field('location', 'City / region')}
           <div>
-            <label htmlFor="edit-mode" className={labelClass}>Mode</label>
+            <label htmlFor="edit-mode" className="block font-medium mb-1">Mode</label>
             <select
               id="edit-mode"
               value={form.eventMode}
               onChange={(e) => set({ eventMode: e.target.value as EventItem['eventMode'] })}
-              className={inputClass}
+              className="field"
             >
               <option value="IN_PERSON">In person</option>
               <option value="HYBRID">Hybrid</option>
@@ -153,23 +148,23 @@ export const EventEditModal: React.FC<EventEditModalProps> = ({ event, sessionCo
           </div>
         </div>
 
-        <h4 className={headingClass}>Registration</h4>
+        <h3 className="text-lg font-semibold pt-5 border-t border-line">Registration</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="edit-capacity" className={labelClass}>Total capacity ({event.registeredCount} taken)</label>
+            <label htmlFor="edit-capacity" className="block font-medium mb-1">Total capacity ({event.registeredCount} taken)</label>
             <input
               id="edit-capacity"
               type="number"
               min={1}
               value={form.capacity || ''}
               onChange={(e) => set({ capacity: Number(e.target.value) })}
-              className={inputClass}
+              className="field"
             />
           </div>
           {field('registrationDeadline', 'Registration closes', 'datetime-local')}
           {(tickets ?? []).map((t) => (
             <div key={t.id}>
-              <label htmlFor={`edit-ticket-${t.id}`} className={labelClass}>
+              <label htmlFor={`edit-ticket-${t.id}`} className="block font-medium mb-1">
                 Seats for "{t.name}" ({t.soldCount} taken)
               </label>
               <input
@@ -178,56 +173,56 @@ export const EventEditModal: React.FC<EventEditModalProps> = ({ event, sessionCo
                 min={1}
                 value={ticketCapacity[t.id] || ''}
                 onChange={(e) => setTicketCapacity({ ...ticketCapacity, [t.id]: Number(e.target.value) })}
-                className={inputClass}
+                className="field"
               />
             </div>
           ))}
         </div>
-        <div className="flex flex-wrap gap-5 text-sm text-ink">
-          <label className="flex items-center gap-2 cursor-pointer">
+        <div className="flex flex-col">
+          <label className="flex items-center gap-3 min-h-11 cursor-pointer">
             <input
               type="checkbox"
               checked={form.approvalRequired}
               onChange={(e) => set({ approvalRequired: e.target.checked })}
-              className="rounded accent-brand"
+              className="w-5 h-5 accent-brand shrink-0"
             />
             Approve each registration by hand
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex items-center gap-3 min-h-11 cursor-pointer">
             <input
               type="checkbox"
               checked={form.waitlistEnabled}
               onChange={(e) => set({ waitlistEnabled: e.target.checked })}
-              className="rounded accent-brand"
+              className="w-5 h-5 accent-brand shrink-0"
             />
             Waitlist when full
           </label>
         </div>
-        <p className="text-[13px] text-soft">
+        <p className="text-sm text-soft">
           Changing approval affects new registrations only. People already waiting still need your approval.
         </p>
 
-        <h4 className={headingClass}>Certificates</h4>
+        <h3 className="text-lg font-semibold pt-5 border-t border-line">Certificates</h3>
         <CertificateFields
           value={form.certificateSettings}
           onChange={(certificateSettings) => set({ certificateSettings })}
           sessionCount={sessionCount}
         />
-        <p className="text-[13px] text-soft">Certificates already issued keep the details they were issued with.</p>
+        <p className="text-sm text-soft">Certificates already issued keep the details they were issued with.</p>
 
         {error && (
-          <div role="alert" className="p-3 bg-bad-soft border border-bad-line rounded-xl text-bad text-sm">
+          <div role="alert" className="p-3 bg-bad-soft rounded-[10px] text-bad">
             {error}
           </div>
         )}
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm text-soft hover:text-ink">
+          <button type="button" onClick={onClose} className="btn btn-quiet">
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving || !tickets}
-            className="px-4 py-1.5 text-sm font-semibold text-white bg-brand hover:bg-brand-deep disabled:opacity-40 rounded-xl"
+            className="btn btn-primary"
           >
             {saving ? 'Saving...' : 'Save changes'}
           </button>

@@ -138,7 +138,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
     >
       <form onSubmit={handleSubmit} className="space-y-6">
         {errorMsg && (
-          <div className="p-3 bg-bad-soft border border-bad-line rounded-xl text-bad flex items-center gap-2">
+          <div className="p-3 bg-bad-soft rounded-[10px] text-bad flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -148,11 +148,11 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
         <div>
           <label className="block font-semibold mb-2">Ticket</label>
           {loadingTickets ? (
-            <div className="p-4 text-center text-soft bg-wash rounded-xl">
+            <div className="p-4 text-center text-soft bg-wash rounded-[10px]">
               Loading tickets…
             </div>
           ) : tickets.length === 0 ? (
-            <div className="p-3 bg-wash border border-line rounded-xl text-soft">
+            <div className="p-3 bg-wash rounded-[10px] text-soft">
               This event has no tickets yet.
             </div>
           ) : (
@@ -182,7 +182,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                           {t.perks.map((p, i) => (
                             <span
                               key={i}
-                              className="px-1.5 py-0.5 bg-tint text-[13px] text-ink rounded"
+                              className="px-1.5 py-0.5 bg-tint text-sm text-ink rounded"
                             >
                               ✓ {p}
                             </span>
@@ -211,7 +211,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
         {/* 2. Team Information if isTeamEvent */}
         {event.isTeamEvent && (
-          <div className="p-4 bg-wash border border-line rounded-xl space-y-3">
+          <div className="p-4 bg-wash rounded-[10px] space-y-3">
             <div className="flex items-center justify-between border-b border-line pb-2">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-brand" />
@@ -252,7 +252,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
 
               {teamMembers.map((m, idx) => (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="text-[13px] font-mono text-soft w-4">{idx + 1}.</span>
+                  <span className="text-sm text-soft w-4">{idx + 1}.</span>
                   <input
                     type="text"
                     required

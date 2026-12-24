@@ -10,7 +10,7 @@ interface NavbarProps {
 }
 
 const desktopLink = ({ isActive }: { isActive: boolean }) =>
-  `h-14 px-3 flex items-center border-b-2 -mb-px transition-colors ${
+  `h-14 px-3 flex items-center whitespace-nowrap border-b-2 -mb-px transition-colors ${
     isActive ? 'border-brand text-ink font-semibold' : 'border-transparent text-soft hover:text-ink'
   }`;
 

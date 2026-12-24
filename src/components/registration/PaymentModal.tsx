@@ -93,7 +93,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ onClose, onSubmitted
     >
       <div className="space-y-4">
         {registration.paymentNote && (
-          <div className="p-3 bg-warn-soft border border-warn-line rounded-xl text-warn">{registration.paymentNote}</div>
+          <div className="p-3 bg-warn-soft rounded-[10px] text-warn">{registration.paymentNote}</div>
         )}
 
         {released ? (

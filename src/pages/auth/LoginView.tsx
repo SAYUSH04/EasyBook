@@ -32,7 +32,7 @@ export const LoginView: React.FC = () => {
       footer={
         <>
           New to EasyBook?{' '}
-          <Link to="/register" state={{ from }} className="text-brand hover:text-brand font-medium">
+          <Link to="/register" state={{ from }} className="text-brand">
             Create an account
           </Link>
         </>

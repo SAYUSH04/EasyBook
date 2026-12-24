@@ -37,13 +37,13 @@ export const ForgotPasswordView: React.FC = () => {
       title="Reset your password"
       subtitle="We'll email you a link to choose a new password."
       footer={
-        <Link to="/login" className="text-brand hover:text-brand font-medium">
+        <Link to="/login" className="text-brand">
           Back to sign in
         </Link>
       }
     >
       {sent ? (
-        <div role="status" className="px-3 py-3 text-sm text-brand bg-brand-soft border border-brand-line rounded-xl">
+        <div role="status" className="px-3 py-3 text-sm text-brand bg-brand-soft rounded-[10px]">
           If an account exists for <span className="font-semibold">{email.trim()}</span>, a reset link is on its way.
           Check your inbox and spam folder.
         </div>
