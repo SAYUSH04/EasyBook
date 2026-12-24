@@ -22,7 +22,7 @@ import { GuestOnlyRoute, ProtectedRoute } from './routes/ProtectedRoute';
 
 const ORGANIZER_ROLES = ['ORGANIZER', 'ADMIN'] as const;
 
-/** Old prototype links used #passes, #organizer, #verify. Send them to the real paths. */
+/** Old links used #passes, #organizer, #verify and #verify/<id> (printed certificate QRs). Send them to the real paths. */
 const LegacyHashRedirect: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -34,7 +34,9 @@ const LegacyHashRedirect: React.FC = () => {
       organizer: '/organizer',
       verify: '/verify',
     };
-    if (hash && map[hash]) navigate(map[hash], { replace: true });
+    const certMatch = hash.match(/^verify\/([^/?#]+)/);
+    if (certMatch) navigate(`/verify/${certMatch[1]}`, { replace: true });
+    else if (hash && map[hash]) navigate(map[hash], { replace: true });
   }, [location.hash, navigate]);
   return null;
 };

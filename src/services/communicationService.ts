@@ -1,27 +1,23 @@
+import { collection, doc, setDoc } from 'firebase/firestore';
+import { db } from '../config/firebase';
 import { CommunicationLog } from '../types';
-import { INITIAL_COMMUNICATIONS } from './seedData';
+import { clean, fetchWhere } from './firestoreUtils';
 
-const COMM_STORAGE_KEY = 'easybook_communications_store';
-
-function getStoredComms(): CommunicationLog[] {
-  try {
-    const raw = localStorage.getItem(COMM_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error(e);
-  }
-  return INITIAL_COMMUNICATIONS;
-}
-
-function saveComms(comms: CommunicationLog[]) {
-  localStorage.setItem(COMM_STORAGE_KEY, JSON.stringify(comms));
-}
+const COMM_COLLECTION = 'communications';
 
 export async function fetchCommunicationsForEvent(eventId: string): Promise<CommunicationLog[]> {
-  const all = getStoredComms();
-  return all.filter((c) => c.eventId === eventId);
+  const comms = await fetchWhere<CommunicationLog>(COMM_COLLECTION, 'eventId', eventId);
+  return comms.sort((a, b) => b.sentAt.localeCompare(a.sentAt));
 }
 
+/**
+ * Records an organizer announcement in the communications log.
+ *
+ * No email/SMS provider is configured yet, so nothing is delivered to
+ * attendees' inboxes: the entry is stored with status LOGGED, and the UI says
+ * so. When a delivery provider is added, it should flip status to SENT /
+ * DELIVERED only after the provider confirms.
+ */
 export async function sendCommunication(
   eventId: string,
   type: CommunicationLog['type'],
@@ -29,23 +25,23 @@ export async function sendCommunication(
   content: string,
   recipientFilter: string,
   recipientCount: number,
-  senderName: string
+  sender: { id: string; name: string }
 ): Promise<CommunicationLog> {
-  const all = getStoredComms();
+  const ref = doc(collection(db, COMM_COLLECTION));
   const newComm: CommunicationLog = {
-    id: `comm_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+    id: ref.id,
     eventId,
     type,
     subject,
     content,
     recipientFilter,
     recipientCount,
-    sentBy: senderName,
+    sentBy: sender.id,
+    sentByName: sender.name,
     sentAt: new Date().toISOString(),
-    status: 'DELIVERED',
+    status: 'LOGGED',
   };
 
-  all.unshift(newComm);
-  saveComms(all);
+  await setDoc(ref, clean(newComm));
   return newComm;
 }

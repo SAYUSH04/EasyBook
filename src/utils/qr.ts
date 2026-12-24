@@ -2,79 +2,122 @@ import QRCode from 'qrcode';
 
 export interface ParsedQRPayload {
   isValid: boolean;
+  /** SIGNED_QR: verified server-signed pass. MANUAL_ID: a typed booking/registration id lookup. */
+  method?: 'SIGNED_QR' | 'MANUAL_ID';
   eventId?: string;
   bookingId?: string;
   registrationId?: string;
+  issuedAt?: number;
   rawPayload: string;
   error?: string;
 }
 
 /**
- * Generates a standard EasyBook secure QR payload.
+ * Signed pass format (minted only by the issuePassToken Cloud Function):
+ *   EB2.<base64url(JSON claims)>.<base64url(Ed25519 signature over "EB2.<claims>")>
+ * Claims: { v: 2, e: eventId, b: bookingId, r: registrationId, iat }
+ *
+ * The private key lives only in the Cloud Function's secret. This file holds
+ * only the public key, so the browser can check a pass but never create one.
  */
-export function generateTicketQRPayload(eventId: string, bookingId: string, registrationId: string): string {
-  // Simple deterministic signature/checksum for validation
-  const base = `${eventId}:${bookingId}:${registrationId}`;
-  let hash = 0;
-  for (let i = 0; i < base.length; i++) {
-    hash = ((hash << 5) - hash) + base.charCodeAt(i);
-    hash |= 0;
+const TOKEN_PREFIX = 'EB2';
+const PUBLIC_KEY_B64URL: string = (import.meta.env?.VITE_QR_PUBLIC_KEY as string | undefined) || '';
+
+export function isSignedPassToken(payload: string | undefined | null): boolean {
+  return !!payload && payload.trim().startsWith(`${TOKEN_PREFIX}.`);
+}
+
+function b64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
+  const b64 = input.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (input.length % 4)) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+let cachedKey: Promise<CryptoKey> | null = null;
+function getVerifyKey(): Promise<CryptoKey> {
+  if (!cachedKey) {
+    cachedKey = crypto.subtle.importKey('raw', b64UrlToBytes(PUBLIC_KEY_B64URL), { name: 'Ed25519' }, false, [
+      'verify',
+    ]);
+    cachedKey.catch(() => {
+      cachedKey = null;
+    });
   }
-  const checksum = Math.abs(hash).toString(36).slice(0, 6).toUpperCase();
-  return `EASYBOOK:v1:${eventId}:${bookingId}:${registrationId}:${checksum}`;
+  return cachedKey;
 }
 
 /**
- * Validates and extracts identifiers from a scanned QR payload.
+ * Verifies a scanned QR payload and extracts its identifiers.
+ * A pass is valid only if its Ed25519 signature checks out against the
+ * configured public key. Plain BK-/REG- ids are accepted as a manual lookup.
  */
-export function parseQRPayload(payload: string): ParsedQRPayload {
+export async function parseQRPayload(payload: string): Promise<ParsedQRPayload> {
   if (!payload || typeof payload !== 'string') {
     return { isValid: false, rawPayload: payload || '', error: 'Empty or invalid QR code format' };
   }
+  const raw = payload.trim();
 
-  const parts = payload.trim().split(':');
-  if (parts[0] !== 'EASYBOOK' || parts[1] !== 'v1' || parts.length < 6) {
-    // If it's a raw booking or registration ID fallback
-    if (payload.startsWith('BK-') || payload.startsWith('REG-')) {
-      return {
-        isValid: true,
-        bookingId: payload,
-        registrationId: payload,
-        rawPayload: payload,
-      };
-    }
-    return { isValid: false, rawPayload: payload, error: 'Unrecognized EasyBook QR format' };
+  if (raw.startsWith('BK-') || raw.startsWith('REG-') || raw.startsWith('reg_')) {
+    return { isValid: true, method: 'MANUAL_ID', bookingId: raw, registrationId: raw, rawPayload: raw };
   }
 
-  const [, , eventId, bookingId, registrationId, checksum] = parts;
-
-  // Validate checksum
-  const base = `${eventId}:${bookingId}:${registrationId}`;
-  let hash = 0;
-  for (let i = 0; i < base.length; i++) {
-    hash = ((hash << 5) - hash) + base.charCodeAt(i);
-    hash |= 0;
-  }
-  const expectedChecksum = Math.abs(hash).toString(36).slice(0, 6).toUpperCase();
-
-  if (checksum !== expectedChecksum) {
+  if (raw.startsWith('EASYBOOK:v1:')) {
     return {
       isValid: false,
-      eventId,
-      bookingId,
-      registrationId,
-      rawPayload: payload,
-      error: 'Security signature mismatch — potentially tampered QR code',
+      rawPayload: raw,
+      error: 'Outdated unsigned pass. Ask the attendee to reopen their pass to get a secure one.',
     };
   }
 
-  return {
-    isValid: true,
-    eventId,
-    bookingId,
-    registrationId,
-    rawPayload: payload,
-  };
+  const parts = raw.split('.');
+  if (parts.length !== 3 || parts[0] !== TOKEN_PREFIX) {
+    return { isValid: false, rawPayload: raw, error: 'Unrecognized EasyBook QR format' };
+  }
+
+  if (!PUBLIC_KEY_B64URL) {
+    return {
+      isValid: false,
+      rawPayload: raw,
+      error: 'Pass verification is not configured on this scanner (VITE_QR_PUBLIC_KEY is missing).',
+    };
+  }
+
+  let verified = false;
+  try {
+    verified = await crypto.subtle.verify(
+      { name: 'Ed25519' },
+      await getVerifyKey(),
+      b64UrlToBytes(parts[2]),
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    );
+  } catch (e) {
+    console.error('QR signature verification error:', e);
+    return { isValid: false, rawPayload: raw, error: 'Could not verify the pass signature on this device.' };
+  }
+
+  if (!verified) {
+    return { isValid: false, rawPayload: raw, error: 'Security signature mismatch — forged or tampered QR code' };
+  }
+
+  try {
+    const claims = JSON.parse(new TextDecoder().decode(b64UrlToBytes(parts[1])));
+    if (claims?.v !== 2 || typeof claims.e !== 'string' || typeof claims.b !== 'string' || typeof claims.r !== 'string') {
+      throw new Error('bad claims');
+    }
+    return {
+      isValid: true,
+      method: 'SIGNED_QR',
+      eventId: claims.e,
+      bookingId: claims.b,
+      registrationId: claims.r,
+      issuedAt: claims.iat,
+      rawPayload: raw,
+    };
+  } catch {
+    return { isValid: false, rawPayload: raw, error: 'Malformed pass contents' };
+  }
 }
 
 /**

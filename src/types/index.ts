@@ -287,9 +287,12 @@ export interface CommunicationLog {
   content: string;
   recipientCount: number;
   recipientFilter: string;
+  /** uid of the sender (the security rules require it to be the caller). */
   sentBy: string;
+  sentByName?: string;
   sentAt: string;
-  status: 'SENT' | 'DELIVERED';
+  /** LOGGED = recorded only; no delivery provider has confirmed sending. */
+  status: 'LOGGED' | 'SENT' | 'DELIVERED';
 }
 
 export interface OfflinePendingScan {

@@ -38,6 +38,7 @@ import {
   DropOffAnalysis,
   ScanResult,
 } from '../../services/attendanceService';
+import { describeFirestoreError } from '../../services/firestoreUtils';
 import { fetchRegistrationsForEvent } from '../../services/bookingService';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../common/Badge';
@@ -148,7 +149,12 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       name: currentUser?.name || 'Sayush Sunesh',
       role: currentUser?.role || 'ORGANIZER',
     };
-    await setActiveBlock(event.id, blockId, actor);
+    try {
+      await setActiveBlock(event.id, blockId, actor);
+    } catch (err) {
+      console.error(err);
+      alert(`Block not activated: ${describeFirestoreError(err)}`);
+    }
     await loadData();
   };
 
@@ -158,7 +164,12 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       name: currentUser?.name || 'Sayush Sunesh',
       role: currentUser?.role || 'ORGANIZER',
     };
-    await closeBlock(event.id, blockId, actor);
+    try {
+      await closeBlock(event.id, blockId, actor);
+    } catch (err) {
+      console.error(err);
+      alert(`Block not closed: ${describeFirestoreError(err)}`);
+    }
     await loadData();
   };
 
@@ -170,7 +181,13 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       name: currentUser?.name || 'Sayush Sunesh',
       role: currentUser?.role || 'ORGANIZER',
     };
-    await createAttendanceBlock(event.id, newBlockTitle, newBlockStart, newBlockEnd, actor);
+    try {
+      await createAttendanceBlock(event.id, newBlockTitle, newBlockStart, newBlockEnd, actor);
+    } catch (err) {
+      console.error(err);
+      alert(`Block not created: ${describeFirestoreError(err)}`);
+      return;
+    }
     setShowAddBlockModal(false);
     setNewBlockTitle('');
     await loadData();
@@ -192,14 +209,13 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
       targetRegs = targetRegs.filter((r) => r.attendeeDept === massFilterDept);
     }
 
-    await executeMassAttendance(
-      event.id,
-      activeBlock.id,
-      targetRegs,
-      massAction,
-      actor,
-      massReason
-    );
+    try {
+      await executeMassAttendance(event.id, activeBlock.id, targetRegs, massAction, actor, massReason);
+    } catch (err) {
+      console.error(err);
+      alert(`Mass attendance not applied: ${describeFirestoreError(err)}`);
+      return;
+    }
 
     setShowMassModal(false);
     await loadData();
@@ -444,7 +460,7 @@ export const AttendanceWorkspace: React.FC<AttendanceWorkspaceProps> = ({ event,
                   {registrations.slice(0, 4).map((reg) => (
                     <button
                       key={reg.id}
-                      onClick={() => handleExecuteScan(reg.qrPayload)}
+                      onClick={() => handleExecuteScan(reg.qrPayload || reg.bookingId)}
                       className="px-2.5 py-1 text-[11px] bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 rounded transition-colors"
                     >
                       {reg.attendeeName} ({reg.bookingId})
