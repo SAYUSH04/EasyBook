@@ -52,10 +52,14 @@ export function getStatusColor(status: string): { bg: string; text: string; bord
     case 'CHECKED_IN':
     case 'RE_ENTERED':
     case 'VALID':
+    case 'PAID':
     case 'PRESENT':
     case 'REGISTRATION_OPEN':
       return good;
     case 'PENDING':
+    case 'DUE':
+    case 'SUBMITTED':
+    case 'REFUND_DUE':
     case 'WAITLISTED':
     case 'ONGOING':
       return warn;

@@ -16,6 +16,9 @@ Firebase project `silken-sight-5mn89` (set in `.firebaserc`).
    `ai-studio-`, and set `role` to `ADMIN` on your `users` document. Reload the site.
 6. Try it with a second account before sharing the link: register, open the pass, check in, issue a certificate.
 
+For a ticket with a price, add your UPI ID in the event wizard or the event's **Payments** tab. Before sharing the link, pay
+₹1 to a test event from a phone, enter the reference number, and confirm it in the Payments tab.
+
 Deploy the rules and functions together. The new rules refuse registrations made by the browser, so the
 app cannot take bookings until the functions are live.
 

@@ -7,10 +7,14 @@ import { getCertificateById } from '../../services/certificateService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { generateCertificatePDF } from '../../utils/certificatePdf';
 import { DigitalPassModal } from '../../components/registration/DigitalPassModal';
+import { PaymentModal } from '../../components/registration/PaymentModal';
+import { hasPaymentStep, isUnpaid, PAYMENT_LABELS } from '../../services/paymentService';
 import { Badge } from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
+import { DateColumn } from '../../components/common/DateColumn';
 import { EmptyState } from '../../components/common/EmptyState';
-import { dateParts, coverColor } from '../../utils/eventLook';
+import { shortTime } from '../../utils/eventLook';
+import { formatCurrency } from '../../utils/formatters';
 import confetti from 'canvas-confetti';
 
 export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExploreEvents }) => {
@@ -65,11 +69,11 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto pt-6 pb-12 px-4 sm:px-6">
-      <h1 className="text-3xl sm:text-4xl font-bold leading-none">My passes</h1>
+    <div className="page-in w-full max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12">
+      <h1 className="text-[28px] sm:text-4xl font-semibold tracking-tight">My passes</h1>
 
       {loading ? (
-        <EmptyState pose="sleep" title="Loading your passes…" />
+        <EmptyState title="Loading your passes…" />
       ) : loadError ? (
         <div className="py-16 text-center text-bad" role="alert">Your passes could not be loaded. {loadError}</div>
       ) : registrations.length === 0 ? (
@@ -80,68 +84,69 @@ export const MyPassesView: React.FC<{ onExploreEvents: () => void }> = ({ onExpl
           onAction={onExploreEvents}
         />
       ) : (
-        <div className="mt-6 space-y-8">
+        <ul className="mt-3 divide-y divide-line">
           {registrations.map((reg) => {
             const evt = eventsMap[reg.eventId];
             const issuedCert = certs.find((c) => c.registrationId === reg.id && c.status === 'VALID');
-            const cover = evt ? coverColor(evt.id) : 'cover-plain';
-            const when = dateParts(evt?.date);
 
             return (
-              <article key={reg.id} className={`rise cover ${cover}`}>
-                <div className="pl-7 pr-5 pt-5 flex gap-4">
-                  {when && (
-                    <p className="date-block">
-              {when.month}
-              <b>{when.day}</b>
-              {when.weekday}
-            </p>
-                  )}
+              <li key={reg.id} className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 py-5">
+                <div className="flex-1 min-w-0 flex gap-3.5 sm:gap-5">
+                  <DateColumn date={evt?.date} />
                   <div className="min-w-0">
-                    <h2 className="text-[21px] font-bold leading-[1.15] break-words">
-                      {evt?.name || 'Event no longer available'}
-                    </h2>
-                    {evt && (
-                      <p className="mt-1.5 font-medium">
-                        {evt.startTime}, {evt.venue}
-                      </p>
-                    )}
-                    <p className="mt-0.5">
+                    <h2 className="text-[17px] font-semibold leading-snug break-words">{evt?.name || 'Event no longer available'}</h2>
+                    <p className="text-[15px] text-soft leading-snug">
+                      {evt && `${shortTime(evt.startTime)} · ${evt.venue} · `}
                       {reg.ticketName}
-                      {reg.isTeam && `, team ${reg.teamName}`}
+                      {reg.isTeam && ` · Team ${reg.teamName}`}
                     </p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
                       <Badge status={reg.status} />
+                      {reg.paymentStatus && <Badge status={reg.paymentStatus} label={PAYMENT_LABELS[reg.paymentStatus]} />}
                       {reg.physicalStatus !== 'NOT_CHECKED_IN' && <Badge status={reg.physicalStatus} />}
-                      <span className="text-sm tabular-nums">{reg.bookingId}</span>
+                      <span className="text-sm text-soft tabular-nums">{reg.bookingId}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="pl-7 pr-5 pt-4 pb-4 flex flex-col sm:flex-row gap-2.5">
-                  <button
-                    onClick={() => setActivePass({ reg, event: evt })}
-                    disabled={!evt}
-                    className="btn btn-primary flex-1"
-                  >
-                    <QrCode className="w-5 h-5" />
-                    Show pass
-                  </button>
+                <div className="flex gap-2 pl-[58px] sm:pl-0 shrink-0 flex-wrap">
+                  {hasPaymentStep(reg) && (
+                    <button onClick={() => setActivePass({ reg, event: evt })} disabled={!evt} className="btn btn-primary">
+                      {reg.paymentStatus === 'DUE' ? `Pay ${formatCurrency(reg.pricePaid)}` : 'Payment details'}
+                    </button>
+                  )}
+                  {!isUnpaid(reg) && (
+                    <button onClick={() => setActivePass({ reg, event: evt })} disabled={!evt} className="btn btn-soft">
+                      <QrCode className="w-[18px] h-[18px]" />
+                      Show pass
+                    </button>
+                  )}
                   {issuedCert && (
-                    <button onClick={() => handleDownloadCert(issuedCert)} className="btn btn-quiet flex-1">
-                      <Award className="w-5 h-5" />
-                      Get certificate
+                    <button onClick={() => handleDownloadCert(issuedCert)} className="btn btn-quiet">
+                      <Award className="w-[18px] h-[18px]" />
+                      Certificate
                     </button>
                   )}
                 </div>
-              </article>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {/* Digital Pass Modal */}
-      {activePass && (
+      {activePass && hasPaymentStep(activePass.reg) && (
+        <PaymentModal
+          onClose={() => setActivePass(null)}
+          onSubmitted={(reg) => {
+            setActivePass({ ...activePass, reg });
+            setRegistrations((all) => all.map((r) => (r.id === reg.id ? reg : r)));
+          }}
+          registration={activePass.reg}
+          event={activePass.event}
+        />
+      )}
+      {activePass && !hasPaymentStep(activePass.reg) && (
         <DigitalPassModal
           isOpen={!!activePass}
           onClose={() => setActivePass(null)}

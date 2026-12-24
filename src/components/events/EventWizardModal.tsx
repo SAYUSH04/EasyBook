@@ -15,10 +15,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { EventItem, TicketType } from '../../types';
+import { CertificateFields, certificateSettingsError } from './CertificateFields';
+import { CertificateSettings, EventItem, TicketType } from '../../types';
 import { changeEventStatus, createEvent } from '../../services/eventService';
 import { createTicket } from '../../services/bookingService';
 import { createAttendanceBlock } from '../../services/attendanceService';
+import { isValidUpiId, savePaymentSettings } from '../../services/paymentService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { useAuth } from '../../context/AuthContext';
 
@@ -47,6 +49,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
   // Form State
   const [name, setName] = useState('');
+  const [organizerName, setOrganizerName] = useState(currentOrg?.name || '');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Hackathon & Competitions');
   const [banner, setBanner] = useState(
@@ -74,6 +77,10 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   const [ticketPrice, setTicketPrice] = useState<number>(0); // Commission-free 0 INR
   const [ticketCapacity, setTicketCapacity] = useState<number>(200);
 
+  const [upiId, setUpiId] = useState('');
+  const [payeeName, setPayeeName] = useState(currentOrg?.name || currentUser?.name || '');
+  const upiReady = isValidUpiId(upiId) && !!payeeName.trim();
+
   // Attendance Blocks
   const [blocks, setBlocks] = useState<Array<{ title: string; startTime: string; endTime: string }>>([
     { title: 'Block 1: Check-in & Keynote', startTime: '09:00 AM', endTime: '10:30 AM' },
@@ -82,14 +89,15 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   ]);
 
   // Certificate Settings
-  const [certEnabled, setCertEnabled] = useState(true);
-  const [certTitle, setCertTitle] = useState('Certificate of Participation & Technical Achievement');
-  const [certType, setCertType] = useState<'PARTICIPATION' | 'COMPLETION' | 'WINNER'>('COMPLETION');
-  const [certIssuer, setCertIssuer] = useState(currentUser?.name || '');
-  const [certDesignation, setCertDesignation] = useState('Lead Convener & Operations Head');
-  const [certCriteriaRule, setCertCriteriaRule] = useState<'MIN_SESSIONS' | 'PERCENTAGE'>('MIN_SESSIONS');
-  const [minSessions, setMinSessions] = useState(2);
-  const [minPercentage, setMinPercentage] = useState(75);
+  const [certificate, setCertificate] = useState<CertificateSettings>({
+    enabled: true,
+    title: 'Certificate',
+    type: 'COMPLETION',
+    issuerName: currentUser?.name || '',
+    issuerDesignation: '',
+    organizationName: '',
+    criteria: { rule: 'MIN_SESSIONS', minSessions: 2 },
+  });
 
   const addBlock = () => {
     setBlocks([
@@ -103,7 +111,14 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
   };
 
   const removeBlock = (idx: number) => {
-    setBlocks(blocks.filter((_, i) => i !== idx));
+    const next = blocks.filter((_, i) => i !== idx);
+    setBlocks(next);
+    // Never ask for more sessions than the event still has.
+    setCertificate((c) =>
+      c.criteria.minSessions && c.criteria.minSessions > next.length
+        ? { ...c, criteria: { ...c.criteria, minSessions: next.length } }
+        : c
+    );
   };
 
   const updateBlock = (idx: number, field: string, val: string) => {
@@ -114,13 +129,14 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
   // Readiness Checklist checks
   const checks = [
-    { label: 'Event Details & Scope Defined', valid: !!name && !!description },
+    { label: 'Event Details & Scope Defined', valid: !!name && !!organizerName.trim() && !!description },
     { label: 'High-Resolution Banner URL Provided', valid: !!banner },
     { label: 'Venue and Schedule Configured', valid: !!date && !!venue },
     { label: 'Registration Capacity & Rules Set', valid: capacity > 0 },
     { label: 'Commission-Free Ticket Configured', valid: !!ticketName && ticketCapacity > 0 },
+    { label: 'UPI ID Added for the Paid Ticket', valid: !(ticketPrice > 0) || upiReady },
     { label: 'Session Attendance Blocks Configured', valid: blocks.length >= 1 },
-    { label: 'Verifiable E-Certificate Rules Defined', valid: !certEnabled || (!!certTitle && !!certIssuer) },
+    { label: 'Verifiable E-Certificate Rules Defined', valid: !certificateSettingsError(certificate, blocks.length) },
   ];
 
   const allPassed = checks.every((c) => c.valid);
@@ -138,7 +154,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
       const newEvt = await createEvent({
         organizerId: currentUser?.id || '',
         organizationId: currentOrg?.id,
-        organizationName: currentOrg?.name || 'EasyBook Verified Hub',
+        organizationName: organizerName.trim(),
         name,
         slug,
         description,
@@ -160,24 +176,9 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         registrationDeadline,
         approvalRequired,
         waitlistEnabled,
-        customFormFields: [
-          { id: 'f_dept', label: 'Department / Major', type: 'text', required: true },
-          { id: 'f_college', label: 'College / Organization Name', type: 'text', required: true },
-          { id: 'f_github', label: 'Project / GitHub Link', type: 'text', required: false },
-        ],
-        certificateSettings: {
-          enabled: certEnabled,
-          title: certTitle,
-          type: certType,
-          issuerName: certIssuer,
-          issuerDesignation: certDesignation,
-          organizationName: currentOrg?.name || 'EasyBook Verified Hub',
-          criteria: {
-            rule: certCriteriaRule,
-            minSessions: certCriteriaRule === 'MIN_SESSIONS' ? minSessions : undefined,
-            minPercentage: certCriteriaRule === 'PERCENTAGE' ? minPercentage : undefined,
-          },
-        },
+        // The registration form already asks for name, contact, department and college.
+        customFormFields: [],
+        certificateSettings: { ...certificate, organizationName: organizerName.trim() },
         attendanceSettings: {
           allowReentry: true,
           strictBlockTiming: false,
@@ -196,6 +197,8 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         saleEnd: registrationDeadline,
         active: true,
       });
+
+      if (ticketPrice > 0 && upiReady) await savePaymentSettings(newEvt.id, upiId, payeeName);
 
       // Create Attendance Blocks
       for (const b of blocks) {
@@ -287,6 +290,20 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
               placeholder="e.g. Smart India Hackathon Regional Prelims"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="organizer-name" className="block text-sm font-medium text-ink mb-1">
+              Organizer Name <span className="text-brand">*</span>
+            </label>
+            <input
+              id="organizer-name"
+              type="text"
+              value={organizerName}
+              onChange={(e) => setOrganizerName(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              placeholder="Your club, college or company. Shown on passes and certificates."
             />
           </div>
 
@@ -544,6 +561,40 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
         </div>
       )}
 
+      {currentStep === 4 && ticketPrice > 0 && (
+        <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="wizard-upi" className="block text-sm font-medium text-ink mb-1">UPI ID that receives the money</label>
+              <input
+                id="wizard-upi"
+                type="text"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="name@bank"
+                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              />
+            </div>
+            <div>
+              <label htmlFor="wizard-payee" className="block text-sm font-medium text-ink mb-1">Name on that UPI account</label>
+              <input
+                id="wizard-payee"
+                type="text"
+                maxLength={100}
+                value={payeeName}
+                onChange={(e) => setPayeeName(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink focus:outline-none focus:border-brand-line"
+              />
+            </div>
+          </div>
+          <p className="text-[13px] text-soft">
+            Attendees pay this UPI ID directly by QR code and enter their reference number. You confirm each payment in the
+            Payments tab, and only then is their pass issued.
+          </p>
+          {upiId && !isValidUpiId(upiId) && <p className="text-[13px] text-bad">This does not look like a UPI ID. Example: name@okaxis</p>}
+        </div>
+      )}
+
       {/* STEP 5: DYNAMIC ATTENDANCE BLOCKS */}
       {currentStep === 5 && (
         <div className="space-y-4">
@@ -608,88 +659,7 @@ export const EventWizardModal: React.FC<EventWizardModalProps> = ({
 
       {/* STEP 6: CERTIFICATE SETTINGS */}
       {currentStep === 6 && (
-        <div className="space-y-4">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={certEnabled}
-              onChange={(e) => setCertEnabled(e.target.checked)}
-              className="rounded accent-brand"
-            />
-            <span className="text-sm font-medium text-ink">Enable Verifiable E-Certificates</span>
-          </label>
-
-          {certEnabled && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-ink mb-1">
-                  Certificate Title
-                </label>
-                <input
-                  type="text"
-                  value={certTitle}
-                  onChange={(e) => setCertTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">
-                    Certificate Type
-                  </label>
-                  <select
-                    value={certType}
-                    onChange={(e) => setCertType(e.target.value as any)}
-                    className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink"
-                  >
-                    <option value="COMPLETION">Completion</option>
-                    <option value="PARTICIPATION">Participation</option>
-                    <option value="WINNER">Winner / Merit</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">
-                    Eligibility Rule
-                  </label>
-                  <select
-                    value={certCriteriaRule}
-                    onChange={(e) => setCertCriteriaRule(e.target.value as any)}
-                    className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink"
-                  >
-                    <option value="MIN_SESSIONS">Minimum Sessions Attended</option>
-                    <option value="PERCENTAGE">Minimum Attendance Percentage (%)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">
-                    Signatory / Issuer Name
-                  </label>
-                  <input
-                    type="text"
-                    value={certIssuer}
-                    onChange={(e) => setCertIssuer(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-ink mb-1">
-                    Signatory Designation
-                  </label>
-                  <input
-                    type="text"
-                    value={certDesignation}
-                    onChange={(e) => setCertDesignation(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-wash border border-line rounded-xl text-ink"
-                  />
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <CertificateFields value={certificate} onChange={setCertificate} sessionCount={blocks.length} />
       )}
 
       {/* STEP 7: READINESS CHECKLIST */}

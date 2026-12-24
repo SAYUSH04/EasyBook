@@ -239,6 +239,23 @@ describe('registrations', () => {
     await assertFails(updateDoc(doc(as('manager'), 'registrations', 'reg_alice'), { status: 'APPROVED' }));
     await assertFails(updateDoc(doc(as('checkStaff'), 'registrations', 'reg_alice'), { certificateId: 'forged' }));
   });
+  test('nobody marks a payment from the browser', async () => {
+    for (const who of ['alice', 'org', 'admin', 'regStaff']) {
+      for (const change of [{ paymentStatus: 'PAID' }, { pricePaid: 0 }, { payeeUpiId: 'thief@upi' }]) {
+        await assertFails(updateDoc(doc(as(who), 'registrations', 'reg_alice'), change));
+      }
+    }
+  });
+  test('only the event owner decides where ticket money goes', async () => {
+    const settings = { upiId: 'club@okaxis', payeeName: 'Tech Club', updatedAt: 'now' };
+    for (const who of ['alice', 'org2', 'manager', 'regStaff']) {
+      await assertFails(setDoc(doc(as(who), 'paymentSettings', 'ev_open'), settings));
+      await assertFails(getDoc(doc(as(who), 'paymentSettings', 'ev_open')));
+    }
+    await assertFails(setDoc(doc(as('org'), 'paymentSettings', 'ev_open'), { ...settings, upiId: 'not a upi id' }));
+    await assertSucceeds(setDoc(doc(as('org'), 'paymentSettings', 'ev_open'), settings));
+    await assertSucceeds(getDoc(doc(as('org'), 'paymentSettings', 'ev_open')));
+  });
   test('organizer of a different event cannot touch it', async () => {
     await assertFails(updateDoc(doc(as('org2'), 'registrations', 'reg_alice'), { status: 'REJECTED' }));
   });
@@ -298,6 +315,28 @@ describe('eventStaff', () => {
     await assertFails(updateDoc(doc(as('manager'), 'eventStaff', 'ev_open_manager'), {
       permissions: ['EVENT_SETTINGS', 'MANAGE_STAFF', 'FULL_ACCESS'],
     }));
+  });
+  test('check-in staff can load everything the check-in page reads', async () => {
+    const db = as('checkStaff');
+    await assertSucceeds(getDocs(query(collection(db, 'eventStaff'), where('userId', '==', 'checkStaff'))));
+    for (const name of ['registrations', 'attendanceBlocks', 'attendanceRecords']) {
+      await assertSucceeds(getDocs(query(collection(db, name), where('eventId', '==', 'ev_open'))));
+      if (name !== 'attendanceBlocks') {
+        await assertFails(getDocs(query(collection(db, name), where('eventId', '==', 'ev_other'))));
+      }
+    }
+    await assertFails(getDocs(query(collection(db, 'eventStaff'), where('userId', '==', 'regStaff'))));
+  });
+  test('organizer and check-in staff can look for a record before the first scan', async () => {
+    for (const name of ['org', 'checkStaff']) {
+      const missing = await assertSucceeds(getDoc(doc(as(name), 'attendanceRecords', 'block1__reg_alice')));
+      if (missing.exists()) throw new Error('expected no record');
+    }
+    await assertFails(getDoc(doc(anon(), 'attendanceRecords', 'block1__reg_alice')));
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'attendanceRecords', 'block1__reg_alice'), { eventId: 'ev_open', attendeeId: 'alice' })
+    );
+    await assertFails(getDoc(doc(as('bob'), 'attendanceRecords', 'block1__reg_alice')));
   });
   test('staff of one event get nothing on another', async () => {
     await assertFails(updateDoc(doc(as('manager'), 'events', 'ev_other'), { name: 'x' }));

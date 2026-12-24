@@ -1,21 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Award, CalendarDays, ChevronDown, LayoutList, LogOut, Plus, QrCode, UserCircle } from 'lucide-react';
+import { Award, CalendarDays, ChevronDown, LayoutList, LogOut, Plus, QrCode, ScanLine, UserCircle } from 'lucide-react';
 import logo from '../../assets/mascot/logo.webp';
 import { useAuth } from '../../context/AuthContext';
+import { fetchCheckInAssignments } from '../../services/staffService';
 
 interface NavbarProps {
   openCreateModal?: () => void;
 }
 
 const desktopLink = ({ isActive }: { isActive: boolean }) =>
-  `px-4 min-h-10 flex items-center rounded-xl font-semibold transition-colors ${
-    isActive ? 'bg-white text-brand-deep shadow-[0_3px_0_#8ea6ee]' : 'text-ink hover:bg-white/40'
+  `h-14 px-3 flex items-center border-b-2 -mb-px transition-colors ${
+    isActive ? 'border-brand text-ink font-semibold' : 'border-transparent text-soft hover:text-ink'
   }`;
 
 const tabLink = ({ isActive }: { isActive: boolean }) =>
-  `flex-1 flex flex-col items-center gap-1 py-2 rounded-2xl text-[13px] leading-none transition-transform active:translate-y-0.5 ${
-    isActive ? 'text-white font-semibold bg-brand shadow-[inset_0_1.5px_0_rgb(255_255_255/.4),0_4px_0_#1a2f99]' : 'text-soft font-medium'
+  `flex-1 flex flex-col items-center gap-1 pt-2 pb-1.5 text-xs leading-none transition-colors active:bg-wash ${
+    isActive ? 'text-brand font-semibold' : 'text-soft'
   }`;
 
 export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
@@ -25,6 +26,21 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isOrganizer = currentUser?.role === 'ORGANIZER' || currentUser?.role === 'ADMIN';
+
+  // Volunteers get a Check-in link once an organizer has assigned them to an event.
+  const [isStaff, setIsStaff] = useState(false);
+  const userId = currentUser?.id;
+  useEffect(() => {
+    setIsStaff(false);
+    if (!userId) return;
+    let cancelled = false;
+    fetchCheckInAssignments(userId)
+      .then((assignments) => !cancelled && setIsStaff(assignments.length > 0))
+      .catch((err) => console.error('Could not load staff assignments:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // Close the account menu on outside click.
   useEffect(() => {
@@ -44,17 +60,18 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full bg-[#b8cbff]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 w-full bg-white border-b border-line">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <Link to="/events" className="flex items-center gap-2">
-              <img src={logo} alt="" width={40} height={40} className="w-10 h-10" />
-              <span className="font-display font-bold text-[19px] leading-none">EasyBook</span>
+              <img src={logo} alt="" width={32} height={32} className="w-8 h-8" />
+              <span className="font-semibold text-lg leading-none">EasyBook</span>
             </Link>
 
             <nav className="hidden md:flex items-center gap-1" aria-label="Main">
               <NavLink to="/events" className={desktopLink}>Events</NavLink>
               {currentUser && <NavLink to="/passes" className={desktopLink}>My passes</NavLink>}
+              {isStaff && <NavLink to="/check-in" className={desktopLink}>Check-in</NavLink>}
               {isOrganizer && <NavLink to="/organizer" className={desktopLink}>Organize</NavLink>}
               <NavLink to="/verify" className={desktopLink}>Certificates</NavLink>
             </nav>
@@ -63,13 +80,13 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
           <div className="flex items-center gap-2">
             {isOrganizer && openCreateModal && (
               <button onClick={openCreateModal} className="btn btn-primary hidden sm:inline-flex">
-                <Plus className="w-4 h-4" strokeWidth={3} />
+                <Plus className="w-4 h-4" />
                 New event
               </button>
             )}
 
             {loading ? (
-              <div className="w-20 h-10 rounded-full bg-ink/10" aria-hidden />
+              <div className="w-20 h-10 rounded-full bg-tint" aria-hidden />
             ) : currentUser ? (
               <div className="relative" ref={menuRef}>
                 <button
@@ -77,9 +94,9 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
                   aria-label={`Account: ${currentUser.name}`}
-                  className="flex items-center gap-1.5 min-h-11 pl-1.5 pr-2.5 rounded-full hover:bg-ink/10 transition-colors"
+                  className="flex items-center gap-1.5 min-h-11 pl-1.5 pr-2.5 rounded-full hover:bg-tint transition-colors"
                 >
-                  <span className="w-9 h-9 rounded-full bg-white flex items-center justify-center font-bold text-lg leading-none">
+                  <span className="w-8 h-8 rounded-full bg-brand-soft text-brand-deep flex items-center justify-center font-semibold leading-none">
                     {currentUser.name.charAt(0).toUpperCase()}
                   </span>
                   <span className="hidden sm:inline max-w-[10rem] truncate font-medium">{currentUser.name}</span>
@@ -87,7 +104,7 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
                 </button>
 
                 {menuOpen && (
-                  <div role="menu" className="absolute right-0 mt-2 w-64 p-2 bg-white rounded-2xl shadow-[0_5px_0_#cbd5f5,0_22px_34px_-10px_rgb(28_53_176/.45)] z-50">
+                  <div role="menu" className="absolute right-0 mt-2 w-64 p-2 bg-white border border-line rounded-xl shadow-lg shadow-ink/10 backdrop-in z-50">
                     <div className="px-3 pt-1.5 pb-2.5 mb-1 border-b border-line">
                       <p className="font-semibold truncate">{currentUser.name}</p>
                       <p className="text-sm text-soft truncate">{currentUser.email}</p>
@@ -129,10 +146,11 @@ export const Navbar: React.FC<NavbarProps> = ({ openCreateModal }) => {
       {/* Phones get their tabs at the thumb */}
       <nav
         aria-label="Main"
-        className="slab md:hidden fixed inset-x-3 bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 flex gap-1 p-2 pb-3"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 flex bg-white border-t border-line pb-[env(safe-area-inset-bottom)]"
       >
         <NavLink to="/events" className={tabLink}><CalendarDays className="w-6 h-6" />Events</NavLink>
         {currentUser && <NavLink to="/passes" className={tabLink}><QrCode className="w-6 h-6" />My passes</NavLink>}
+        {isStaff && <NavLink to="/check-in" className={tabLink}><ScanLine className="w-6 h-6" />Check-in</NavLink>}
         {isOrganizer && <NavLink to="/organizer" className={tabLink}><LayoutList className="w-6 h-6" />Organize</NavLink>}
         <NavLink to="/verify" className={tabLink}><Award className="w-6 h-6" />Certificates</NavLink>
       </nav>

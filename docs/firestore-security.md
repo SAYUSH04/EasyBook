@@ -19,10 +19,12 @@ against the Firestore emulator with `npm run test:rules` (needs Java 11+).
 |---|---|---|
 | users | own doc; admin all | create own as `ATTENDEE` with no `organizationId`; edit only `name`, `phone`, `department`, `college`, `avatar`, `updatedAt`; admin anything |
 | events | public unless `DRAFT`; drafts to owner, staff, admin | create: `ORGANIZER`/`ADMIN` as themselves; edit: owner, admin, `EVENT_SETTINGS`/`FULL_ACCESS` staff; `organizerId` never changes; `registeredCount` is written only by Cloud Functions |
-| registrations | own (`userId`), event owner, admin, assigned staff | created, approved, rejected, cancelled and promoted only by Cloud Functions; check-in staff change physical-status fields; event managers change certificate fields; full-access roles everything except ids, ticket, price, status and pass; nobody deletes |
+| registrations | own (`userId`), event owner, admin, assigned staff | created, approved, rejected, cancelled and promoted only by Cloud Functions; check-in staff change physical-status fields; event managers change certificate fields; full-access roles everything except ids, ticket, price, payment, status and pass; nobody deletes |
 | teams | leader, members (`memberIds`), event staff/owner/admin | create: leader as themselves on an open event; edit: leader (while registration is open) or full-access roles; delete: full-access roles |
 | eventStaff | own assignment; owner/admin/`MANAGE_STAFF` | owner/admin; `MANAGE_STAFF` staff can assign others but not organizer access or themselves |
 | tickets | public | event managers, except the seat counters |
+| paymentSettings | owner, admin, `FULL_ACCESS` staff | owner and admin only, so staff cannot redirect the money |
+| paymentReferences | nobody | Cloud Functions only |
 | certificates | public (verification) | event managers issue/revoke, never with the attendee's email; admin deletes |
 | attendanceBlocks | signed-in users | attendance managers |
 | attendanceRecords | the attendee, attendance staff | attendance staff, `actorId` must be the caller |
@@ -54,8 +56,20 @@ Rules cannot count tickets, so `functions/src/booking.ts` does it in a Firestore
   rejecting or cancelling releases it.
 - `promoteWaitlisted` gives a free seat to whoever has waited longest.
 
+## Payments
+
+`functions/src/payments.ts` handles tickets with a price. Free tickets skip all of this.
+
+1. Booking holds the seat for 30 minutes (`PENDING`, `paymentStatus: DUE`) and copies the event's UPI ID onto the registration.
+2. The attendee pays and sends the 12-digit UPI reference with `submitPayment` (`SUBMITTED`). The hold no longer runs out.
+3. The owner, an admin or `FULL_ACCESS` staff call `reviewPayment`: `CONFIRM` approves the registration (`PAID`), and
+   `NOT_RECEIVED` gives the attendee 24 hours to correct the number. `issuePassToken` refuses unpaid registrations.
+4. `releaseUnpaidSeats` runs every 5 minutes and cancels bookings whose time ran out (`RELEASED`).
+5. Cancelling a paid registration marks it `REFUND_DUE`; `reviewPayment` with `REFUNDED` records that the money was sent back.
+
 `npm run test:booking` tests this against the emulator, including 150 simultaneous bookings for 100 seats.
 
 ## Known limits
 
-- No payment is collected. `pricePaid` records the ticket's price, so use free tickets for now.
+- EasyBook never sees UPI payments, so it cannot check them. The organizer must look for each reference number in their
+  bank or UPI app before confirming. The app only makes sure one reference is not used twice.

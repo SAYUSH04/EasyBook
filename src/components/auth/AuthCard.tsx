@@ -9,15 +9,15 @@ interface AuthCardProps {
 }
 
 export const AuthCard: React.FC<AuthCardProps> = ({ title, subtitle, children, footer }) => (
-  <div className="flex-1 stage flex items-start sm:items-center justify-center px-4 pt-2 pb-12 sm:py-12">
-    <div className="w-full max-w-md">
-      <Mascot live className="w-52 mx-auto -mb-9" />
-      <div className="relative slab p-6 sm:p-8">
-        <h1 className="text-[26px] font-bold leading-tight">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-soft">{subtitle}</p>}
+  <div className="page-in flex-1 flex items-start sm:items-center justify-center px-4 pt-4 pb-12 sm:py-12">
+    <div className="w-full max-w-sm">
+      <Mascot live className="w-40 mx-auto" />
+      <div>
+        <h1 className="text-2xl font-semibold leading-tight text-center">{title}</h1>
+        {subtitle && <p className="mt-1 text-soft text-center">{subtitle}</p>}
         <div className="mt-5">{children}</div>
       </div>
-      {footer && <div className="mt-5 text-center [&_a]:text-ink [&_a]:font-semibold [&_a]:underline [&_a]:underline-offset-4">{footer}</div>}
+      {footer && <div className="mt-5 text-center text-soft [&_a]:text-brand [&_a]:font-semibold">{footer}</div>}
     </div>
   </div>
 );

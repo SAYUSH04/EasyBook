@@ -87,3 +87,55 @@ export async function duplicateEvent(source: EventItem, newOrganizerId: string):
 export async function changeEventStatus(eventId: string, status: EventStatus): Promise<void> {
   await updateDoc(doc(db, 'events', eventId), { publishedStatus: status, updatedAt: new Date().toISOString() });
 }
+
+/** What an organizer can change on an event after creating it. */
+export type EventDetails = Pick<
+  EventItem,
+  | 'name'
+  | 'organizationName'
+  | 'description'
+  | 'category'
+  | 'banner'
+  | 'date'
+  | 'startTime'
+  | 'endTime'
+  | 'venue'
+  | 'location'
+  | 'eventMode'
+  | 'capacity'
+  | 'registrationDeadline'
+  | 'approvalRequired'
+  | 'waitlistEnabled'
+  | 'certificateSettings'
+>;
+
+/**
+ * Saves edits to an event and its ticket seats together. A ticket whose sale
+ * ended at the old registration deadline moves to the new one, so that
+ * extending the deadline really does keep registration open.
+ */
+export async function updateEventDetails(
+  event: EventItem,
+  details: EventDetails,
+  tickets: { ticket: TicketType; capacity: number }[]
+): Promise<void> {
+  const organizationName = details.organizationName.trim();
+  const batch = writeBatch(db);
+  batch.update(
+    doc(db, 'events', event.id),
+    clean({
+      ...details,
+      name: details.name.trim(),
+      organizationName,
+      certificateSettings: { ...details.certificateSettings, organizationName },
+      updatedAt: new Date().toISOString(),
+    })
+  );
+  tickets.forEach(({ ticket, capacity }) => {
+    batch.update(doc(db, 'tickets', ticket.id), {
+      capacity,
+      ...(ticket.saleEnd === event.registrationDeadline ? { saleEnd: details.registrationDeadline } : {}),
+    });
+  });
+  await batch.commit();
+}

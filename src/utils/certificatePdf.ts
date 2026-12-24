@@ -137,13 +137,13 @@ export async function generateCertificatePDF(cert: CertificateRecord): Promise<v
   doc.setTextColor(148, 163, 184);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(cert.issuerDesignation || 'Operations Lead, EasyBook', sigX, 175, { align: 'center' });
+  doc.text(cert.issuerDesignation || '', sigX, 175, { align: 'center' });
 
   // Issue Date & Authority
   doc.setTextColor(100, 116, 139);
   doc.setFontSize(8);
   doc.text(`Issued On: ${new Date(cert.issueDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`, sigX, 182, { align: 'center' });
-  doc.text(`Tamper-evident verification at easybook.platform/verify`, width / 2, 196, { align: 'center' });
+  doc.text(`Verify at ${new URL('/verify', verifyUrl).href.replace(/^https?:\/\//, '')}`, width / 2, 196, { align: 'center' });
 
   // Save the PDF
   const filename = `${cert.certificateNumber}_${cert.participantName.replace(/\s+/g, '_')}.pdf`;

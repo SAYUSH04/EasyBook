@@ -5,8 +5,8 @@ import { Registration, EventItem } from '../../types';
 import { generateQRDataUrl, isSignedPassToken } from '../../utils/qr';
 import { requestSignedPass, describePassError } from '../../services/passTokenService';
 import { Badge } from '../common/Badge';
-import { useTilt } from '../../utils/useTilt';
-import { coverColor } from '../../utils/eventLook';
+import { Mascot } from '../mascot/Mascot';
+import { shortTime } from '../../utils/eventLook';
 import { formatDate } from '../../utils/formatters';
 
 interface DigitalPassModalProps {
@@ -15,6 +15,8 @@ interface DigitalPassModalProps {
   registration: Registration | null;
   event: EventItem | null;
   onOpenCertificate?: () => void;
+  /** Shown straight after booking, so it says so. */
+  justBooked?: boolean;
 }
 
 export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
@@ -23,10 +25,10 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
   registration,
   event,
   onOpenCertificate,
+  justBooked = false,
 }) => {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [passError, setPassError] = useState<string>('');
-  const tilt = useTilt<HTMLDivElement>(6);
 
   useEffect(() => {
     if (!registration || !isOpen) return;
@@ -66,69 +68,76 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Your pass"
-      subtitle="Show this code at the door."
-      cover={coverColor(event.id)}
+      title={event.name}
+      subtitle={`${formatDate(event.date)}, ${shortTime(event.startTime)} · ${event.venue}`}
       maxWidth="md"
     >
       <div className="space-y-4">
-        <div {...tilt} className={`cover tilt !mb-7 ${coverColor(event.id)}`}>
-          <div className="pl-8 pr-5 pt-5">
-            <p className="text-sm font-medium">{event.organizationName}</p>
-            <h3 className="text-[23px] font-bold leading-[1.15] break-words">{event.name}</h3>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <div>
-                <p className="font-bold text-lg leading-tight">{formatDate(event.date)}</p>
-                <p>{event.startTime}</p>
-              </div>
-              <div className="min-w-0">
-                <p className="font-bold text-lg leading-tight break-words">{event.venue}</p>
-                <p>{event.location}</p>
-              </div>
-            </div>
+        {justBooked && (
+          <div className="flex items-center gap-3 border-y border-line">
+            <Mascot live className="w-20 shrink-0" />
+            <p>
+              <span className="block font-semibold">
+                {registration.status === 'APPROVED' ? "You're booked" : registration.status === 'WAITLISTED' ? "You're on the waitlist" : 'Request sent'}
+              </span>
+              <span className="text-soft">Find this any time in My passes.</span>
+            </p>
           </div>
+        )}
 
-          <div className="pl-8 pr-5 pt-5 pb-5">
-            <div className="mx-auto w-full max-w-64 aspect-square p-3 bg-white rounded-3xl shadow-[inset_0_3px_6px_rgb(23_19_47/.16),0_2px_0_rgb(255_255_255/.6)] flex items-center justify-center text-center">
-              {qrUrl ? (
-                <img src={qrUrl} alt="Pass QR code" className="w-full h-full object-contain" />
-              ) : passError ? (
-                <div className="px-3">
-                  <p className="font-semibold text-bad">Your code isn't ready</p>
-                  <p className="text-[15px]">{passError}</p>
-                </div>
-              ) : (
-                <p className="text-soft">Getting your code…</p>
-              )}
-            </div>
-            <p className="mt-2.5 text-center font-semibold text-lg tabular-nums">{registration.bookingId}</p>
-
-            <div className="mt-3 flex items-end justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-bold text-xl leading-tight break-words">{registration.attendeeName}</p>
-                <p>{registration.ticketName}</p>
-                {registration.isTeam && (
-                  <p>
-                    Team {registration.teamName} {registration.isTeamLeader ? '(leader)' : ''}
-                  </p>
-                )}
+        <div className="text-center">
+          <div className="mx-auto w-full max-w-64 aspect-square flex items-center justify-center">
+            {qrUrl ? (
+              <img src={qrUrl} alt="Pass QR code" className="page-in w-full h-full object-contain" />
+            ) : passError ? (
+              <div className="px-3">
+                <p className="font-semibold text-bad">Your code isn't ready</p>
+                <p className="text-[15px]">{passError}</p>
               </div>
-              <div className="shrink-0">
-                <Badge status={registration.status} />
-              </div>
-            </div>
+            ) : (
+              <p className="text-soft">Getting your code…</p>
+            )}
           </div>
+          <p className="mt-1 font-semibold tabular-nums">{registration.bookingId}</p>
+          <p className="text-soft">Show this code at the door.</p>
         </div>
 
-        <p className="text-center text-soft">
-          {registration.physicalStatus === 'CHECKED_IN'
-            ? `Checked in at ${registration.checkedInAt?.slice(11, 16) || 'the venue'}`
-            : registration.physicalStatus === 'CHECKED_OUT'
-            ? 'Checked out for now'
-            : registration.physicalStatus === 'RE_ENTERED'
-            ? 'Checked in again'
-            : 'Not checked in yet'}
-        </p>
+        <dl className="divide-y divide-line border-y border-line [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:py-2.5 [&_dt]:text-soft [&_dd]:text-right [&_dd]:min-w-0">
+          <div>
+            <dt>Name</dt>
+            <dd>{registration.attendeeName}</dd>
+          </div>
+          {registration.isTeam && (
+            <div>
+              <dt>Team</dt>
+              <dd>
+                {registration.teamName} {registration.isTeamLeader ? '(leader)' : ''}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Ticket</dt>
+            <dd>{registration.ticketName}</dd>
+          </div>
+          <div>
+            <dt>Booking</dt>
+            <dd>
+              <Badge status={registration.status} />
+            </dd>
+          </div>
+          <div>
+            <dt>Check-in</dt>
+            <dd>
+              {registration.physicalStatus === 'CHECKED_IN'
+                ? `Checked in at ${registration.checkedInAt?.slice(11, 16) || 'the venue'}`
+                : registration.physicalStatus === 'CHECKED_OUT'
+                ? 'Checked out for now'
+                : registration.physicalStatus === 'RE_ENTERED'
+                ? 'Checked in again'
+                : 'Not yet'}
+            </dd>
+          </div>
+        </dl>
 
         {/* Certificate Eligibility banner if applicable */}
         {registration.certificateIssued && onOpenCertificate && (

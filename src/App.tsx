@@ -12,6 +12,7 @@ import { EventDiscoveryView } from './pages/public/EventDiscoveryView';
 import { MyPassesView } from './pages/attendee/MyPassesView';
 import { ProfileView } from './pages/attendee/ProfileView';
 import { OrganizerWorkspaceView } from './pages/organizer/OrganizerWorkspaceView';
+import { CheckInView } from './pages/staff/CheckInView';
 import { CertificateVerificationView } from './components/certificates/CertificateVerificationView';
 import { EventWizardModal } from './components/events/EventWizardModal';
 import { LoginView } from './pages/auth/LoginView';
@@ -61,7 +62,7 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-wash text-ink selection:bg-sun">
+    <div className="min-h-dvh flex flex-col bg-white text-ink">
       <LegacyHashRedirect />
       <Navbar openCreateModal={() => openWizard()} />
 
@@ -94,6 +95,7 @@ const AppShell: React.FC = () => {
           <Route element={<ProtectedRoute />}>
             <Route path="/passes" element={<MyPassesView onExploreEvents={() => navigate('/events')} />} />
             <Route path="/bookings" element={<Navigate to="/passes" replace />} />
+            <Route path="/check-in" element={<CheckInView />} />
             <Route path="/profile" element={<ProfileView />} />
           </Route>
 

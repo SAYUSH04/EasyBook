@@ -1,84 +1,48 @@
 import React from 'react';
-import { useTilt } from '../../utils/useTilt';
 import { EventItem } from '../../types';
-import { dateParts, ownBanner, coverColor } from '../../utils/eventLook';
+import { shortTime } from '../../utils/eventLook';
+import { DateColumn } from '../common/DateColumn';
 
 interface EventCardProps {
   event: EventItem;
   onSelect: (event: EventItem) => void;
   onRegister: (event: EventItem) => void;
-  isOrganizerView?: boolean;
 }
 
-const MODE_LABEL: Record<EventItem['eventMode'], string> = {
-  IN_PERSON: 'In person',
-  ONLINE: 'Online',
-  HYBRID: 'In person and online',
-};
-
-export const EventCard: React.FC<EventCardProps> = ({
-  event,
-  onSelect,
-  onRegister,
-  isOrganizerView = false,
-}) => {
-  const cover = coverColor(event.id);
-  const tilt = useTilt<HTMLElement>();
-  const when = dateParts(event.date);
-  const banner = ownBanner(event.banner);
+/** One event in the list. The whole row opens the details; the button books. */
+export const EventCard: React.FC<EventCardProps> = ({ event, onSelect, onRegister }) => {
   const isOpen = event.publishedStatus === 'REGISTRATION_OPEN';
   const seatsLeft = Math.max(0, (event.capacity || 0) - (event.registeredCount || 0));
+  const isFull = seatsLeft === 0;
 
   return (
-    <div className="rise flex">
-    <article {...tilt} className={`cover tilt ${cover} flex-1 min-w-0`}>
-      <div className="flex-1 flex flex-col">
-        {banner && <img src={banner} alt="" className="w-full h-36 object-cover rounded-tr-3xl" loading="lazy" />}
-        <div className="pl-7 pr-5 pt-5 pb-2 flex-1 flex gap-4">
-          {when && (
-            <p className="date-block">
-              {when.month}
-              <b>{when.day}</b>
-              {when.weekday}
-            </p>
-          )}
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[21px] font-bold leading-[1.15] break-words">
-              <button onClick={() => onSelect(event)} className="text-left hover:underline underline-offset-4">
-                {event.name}
-              </button>
-            </h3>
-            <p className="mt-1.5 font-medium">
-              {event.startTime}, {event.venue}
-            </p>
-            <p className="mt-2 text-[15px] leading-snug line-clamp-2">{event.description}</p>
-            <p className="mt-2.5 text-sm">
-              {event.category} · {MODE_LABEL[event.eventMode] ?? event.eventMode}
-              {event.isTeamEvent && ' · Teams'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="pl-7 pr-5 pt-2 pb-4 flex items-center justify-between gap-3">
-        <p className="font-semibold leading-tight tabular-nums">
-          {isOrganizerView
-            ? `${event.registeredCount} of ${event.capacity} booked`
-            : seatsLeft > 0
-              ? `${seatsLeft} seats left`
-              : 'Full'}
+    <li className="relative flex items-center gap-3.5 sm:gap-5 py-4 transition-colors active:bg-wash">
+      <DateColumn date={event.date} />
+      <div className="min-w-0 flex-1">
+        <h3 className="text-[17px] font-semibold leading-snug break-words">
+          <button onClick={() => onSelect(event)} className="text-left hover:underline underline-offset-4 after:absolute after:inset-0">
+            {event.name}
+          </button>
+        </h3>
+        <p className="text-[15px] text-soft leading-snug">
+          {shortTime(event.startTime)} · {event.venue}
         </p>
-        {isOrganizerView ? (
-          <button onClick={() => onSelect(event)} className="btn btn-primary">
-            Open
-          </button>
-        ) : (
-          <button onClick={() => onRegister(event)} disabled={!isOpen} className="btn btn-primary">
-            {!isOpen ? 'Not open yet' : seatsLeft === 0 && event.waitlistEnabled ? 'Join waitlist' : 'Book a seat'}
-          </button>
-        )}
+        <p className={`mt-0.5 text-sm ${!isFull && seatsLeft <= 10 ? 'text-warn' : 'text-soft'}`}>
+          {isFull ? 'Full' : `${seatsLeft} seat${seatsLeft === 1 ? '' : 's'} left`}
+          {event.isTeamEvent && ' · Teams'}
+        </p>
       </div>
-    </article>
-    </div>
+      {isOpen ? (
+        <button
+          onClick={() => onRegister(event)}
+          aria-label={`${isFull && event.waitlistEnabled ? 'Join waitlist for' : 'Book'} ${event.name}`}
+          className="btn btn-soft relative shrink-0"
+        >
+          {isFull && event.waitlistEnabled ? 'Waitlist' : 'Book'}
+        </button>
+      ) : (
+        <span className="shrink-0 text-sm text-soft">Not open</span>
+      )}
+    </li>
   );
 };

@@ -32,7 +32,7 @@ async function seed(eventOver = {}, ticketOver = {}) {
 }
 
 beforeEach(async () => {
-  for (const c of ['events', 'tickets', 'registrations', 'users', 'eventStaff']) await db.recursiveDelete(db.collection(c));
+  for (const c of ['events', 'tickets', 'registrations', 'users', 'eventStaff', 'paymentSettings']) await db.recursiveDelete(db.collection(c));
   await seed();
 });
 
@@ -73,6 +73,7 @@ test('double-clicking register books one seat', async () => {
 
 test('price, status and pass come from the server, not the caller', async () => {
   await seed({ approvalRequired: true }, { price: 500 });
+  await db.doc('paymentSettings/ev').set({ upiId: 'club@okaxis', payeeName: 'Tech Club' });
   const reg = await book('a', { pricePaid: 0, status: 'APPROVED', qrPayload: 'EB2.x.y', userId: 'b' });
   assert.deepEqual([reg.pricePaid, reg.status, reg.qrPayload, reg.userId], [500, 'PENDING', '', 'a']);
 });

@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, Color, DirectionalLight, ExtrudeGeometry, Group, Material,
+  AmbientLight, BufferGeometry, CatmullRomCurve3, Color, DirectionalLight, ExtrudeGeometry, Group, Material,
   Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
   Scene, Shape, ShaderMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from 'three';
@@ -10,8 +10,6 @@ export type Pose = 'wave' | 'sleep';
 
 interface Options {
   pose?: Pose;
-  /** Floating shapes around the book. */
-  shapes?: boolean;
   /** Called once the first frame is on screen, so the still picture can be hidden. */
   onReady?: () => void;
 }
@@ -47,19 +45,22 @@ function buildBook() {
   const ink = paint('#17132f', { roughness: 0.15 });
   const pink = paint('#ff8fae', { roughness: 0.5, clearcoat: 0.3 });
   const coral = paint('#ff5a7d');
-  const white = paint('#ffffff', { roughness: 0.25 });
+  const white = paint('#ffffff', { roughness: 0.7, clearcoat: 0 });
+
+  // White hands and shoes would vanish against the white page.
+  const yellow = paint('#ffc22e', { roughness: 0.5, clearcoat: 0.4 });
 
   const glove = (x: number, y: number, z: number, rot: number) => {
     const g = new Group();
     g.position.set(x, y, z);
     g.rotation.z = rot;
-    const palm = ball(0.22, white);
+    const palm = ball(0.22, yellow);
     palm.scale.set(1, 1.05, 0.85);
     g.add(palm);
     for (const [a, l] of [[-0.55, 0.28], [0, 0.33], [0.5, 0.29]]) {
-      g.add(tube([[0, 0.05, 0], [Math.sin(a) * l, 0.06 + Math.cos(a) * l, 0]], 0.085, white));
+      g.add(tube([[0, 0.05, 0], [Math.sin(a) * l, 0.06 + Math.cos(a) * l, 0]], 0.085, yellow));
     }
-    g.add(tube([[0, 0, 0], [-0.26, 0.02, 0.06]], 0.08, white));
+    g.add(tube([[0, 0, 0], [-0.26, 0.02, 0.06]], 0.08, yellow));
     return g;
   };
 
@@ -136,7 +137,7 @@ function buildBook() {
 
   const legs = new Group();
   for (const x of [-0.4, 0.42]) {
-    const foot = ball(0.24, white, x, -1.52, 0.14);
+    const foot = ball(0.24, yellow, x, -1.52, 0.14);
     foot.scale.set(1, 0.62, 1.4);
     legs.add(tube([[x, -1.05, 0], [x, -1.46, 0.02]], 0.1, ink), foot);
   }
@@ -144,7 +145,7 @@ function buildBook() {
 }
 
 /** Draws the mascot on a canvas and keeps it moving. Returns a function that stops it and frees the GPU. */
-export function startMascot(canvas: HTMLCanvasElement, { pose = 'wave', shapes = false, onReady }: Options = {}) {
+export function startMascot(canvas: HTMLCanvasElement, { pose = 'wave', onReady }: Options = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.02;
@@ -184,23 +185,6 @@ export function startMascot(canvas: HTMLCanvasElement, { pose = 'wave', shapes =
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(0.12, -1.67, 0);
   scene.add(shadow);
-
-  const floating: { o: Mesh; y: number; speed: number; depth: number }[] = [];
-  if (shapes) {
-    const foil = paint('#e8ecff', { metalness: 0.9, roughness: 0.12, iridescence: 1, iridescenceIOR: 1.9, envMapIntensity: 1.3 });
-    const add = (o: Mesh, speed: number, depth: number) => {
-      scene.add(o);
-      floating.push({ o, y: o.position.y, speed, depth });
-    };
-    const ring = mesh(new TorusGeometry(0.4, 0.15, 22, 48), foil, -1.75, 1.35, -0.9);
-    ring.rotation.set(0.7, 0.6, 0);
-    add(ring, 0.9, 0.35);
-    add(ball(0.27, paint('#ff7a45'), 1.85, -0.85, 0.5), 1.2, -0.25);
-    add(ball(0.16, paint('#ffc93c'), -1.75, -1.3, 0.6), 1.5, -0.4);
-    const pill = mesh(new CapsuleGeometry(0.12, 0.38, 8, 18), paint('#ffc93c'), 1.2, 1.62, -0.6);
-    pill.rotation.z = -0.7;
-    add(pill, 1.1, 0.3);
-  }
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -271,10 +255,6 @@ export function startMascot(canvas: HTMLCanvasElement, { pose = 'wave', shapes =
     for (const p of parts.pupils) {
       p.position.x = (p === parts.pupils[0] ? -0.36 : 0.56) + eased.x * 0.05;
       p.position.y = 0.24 - eased.y * 0.05;
-    }
-    for (const { o, y, speed, depth } of floating) {
-      o.position.y = y + Math.sin(t * speed + y * 3) * 0.1 + eased.scroll * depth * 2;
-      o.rotation.y += dt * 0.6;
     }
     renderer.render(scene, camera);
   };
