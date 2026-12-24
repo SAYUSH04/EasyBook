@@ -15,7 +15,6 @@ import { Modal } from '../common/Modal';
 import { Registration, EventItem } from '../../types';
 import { generateQRDataUrl, isSignedPassToken } from '../../utils/qr';
 import { requestSignedPass, describePassError } from '../../services/passTokenService';
-import { saveRegistrationPass } from '../../services/bookingService';
 import { Badge } from '../common/Badge';
 import { formatDate } from '../../utils/formatters';
 
@@ -49,7 +48,6 @@ export const DigitalPassModal: React.FC<DigitalPassModalProps> = ({
       if (!isSignedPassToken(token)) {
         try {
           token = await requestSignedPass(registration.id);
-          saveRegistrationPass(registration.id, token);
           registration.qrPayload = token;
         } catch (err) {
           console.warn('Secure pass issuance failed:', err);

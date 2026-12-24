@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { EventItem, TicketType, Registration } from '../../types';
-import { fetchTicketsForEvent, submitRegistration } from '../../services/bookingService';
+import { describeBookingError, fetchTicketsForEvent, submitRegistration } from '../../services/bookingService';
+import { describeFirestoreError } from '../../services/firestoreUtils';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/formatters';
 
@@ -35,17 +36,16 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Form Fields
-  const [name, setName] = useState(currentUser?.name || 'Aditya Verma');
-  const [email, setEmail] = useState(currentUser?.email || 'aditya.verma@student.edu');
-  const [phone, setPhone] = useState(currentUser?.phone || '+91 94471 23456');
-  const [department, setDepartment] = useState(currentUser?.department || 'Computer Science');
-  const [college, setCollege] = useState(currentUser?.college || 'National Institute of Tech');
+  const [name, setName] = useState(currentUser?.name || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [department, setDepartment] = useState(currentUser?.department || '');
+  const [college, setCollege] = useState(currentUser?.college || '');
 
   // Team fields
-  const [teamName, setTeamName] = useState('Nexus Innovations');
+  const [teamName, setTeamName] = useState('');
   const [teamMembers, setTeamMembers] = useState<Array<{ name: string; email: string; phone?: string }>>([
-    { name: currentUser?.name || 'Aditya Verma', email: currentUser?.email || 'aditya.verma@student.edu', phone: '+91 94471 23456' },
-    { name: 'Pooja Sharma', email: 'pooja.s@nit.edu', phone: '+91 98822 33441' },
+    { name: currentUser?.name || '', email: currentUser?.email || '', phone: currentUser?.phone || '' },
   ]);
 
   // Custom fields answers
@@ -59,6 +59,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
           setTickets(t);
           if (t.length > 0) setSelectedTicketId(t[0].id);
         })
+        .catch((err) => setErrorMsg(describeFirestoreError(err)))
         .finally(() => setLoadingTickets(false));
 
       // Reset errors
@@ -98,32 +99,32 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
       return;
     }
 
+    if (!selectedTicket) {
+      setErrorMsg('This event has no tickets yet.');
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg(null);
 
     try {
       const reg = await submitRegistration({
         eventId: event.id,
-        ticketId: selectedTicket?.id || 'tkt_default',
-        ticketName: selectedTicket?.name || 'General Admission',
-        pricePaid: selectedTicket?.price || 0,
-        userId: currentUser?.id,
+        ticketId: selectedTicket.id,
         attendeeName: name,
         attendeeEmail: email,
         attendeePhone: phone,
         attendeeDept: department,
         attendeeCollege: college,
-        isTeam: event.isTeamEvent,
         teamName: event.isTeamEvent ? teamName : undefined,
         teamMembers: event.isTeamEvent ? teamMembers : undefined,
         customFieldsData: customAnswers,
-        requiresApproval: event.approvalRequired,
       });
 
       onSuccess(reg);
       onClose();
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to submit registration');
+    } catch (err) {
+      setErrorMsg(describeBookingError(err));
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +155,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
             </div>
           ) : tickets.length === 0 ? (
             <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-400">
-              Free Standard Admission (General Access)
+              This event has no tickets yet.
             </div>
           ) : (
             <div className="space-y-2">
@@ -192,11 +193,17 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                       )}
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 pl-3">
                     <span className="font-mono font-bold text-sm text-emerald-400">
                       {formatCurrency(t.price)}
                     </span>
-                    <p className="text-[10px] text-slate-500">₹0 fee</p>
+                    <p className="text-[10px] text-slate-500">
+                      {t.soldCount < t.capacity
+                        ? `${t.capacity - t.soldCount} left`
+                        : event.waitlistEnabled
+                          ? 'Full, join waitlist'
+                          : 'Sold out'}
+                    </p>
                   </div>
                 </label>
               ))}
@@ -427,7 +434,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !selectedTicket}
             className="flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 rounded-lg transition-colors shadow-xs"
           >
             <Sparkles className="w-3.5 h-3.5" />

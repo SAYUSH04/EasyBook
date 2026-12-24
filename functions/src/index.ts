@@ -1,8 +1,9 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { loadPrivateKey, signPassToken } from './passToken.js';
+import * as booking from './booking.js';
 
 initializeApp();
 
@@ -13,6 +14,32 @@ const qrSigningKey = defineSecret('QR_SIGNING_PRIVATE_KEY');
 const firestoreDatabaseId = defineString('FIRESTORE_DATABASE_ID', {
   default: 'ai-studio-add6152a-f2f0-4b4c-a12a-2bab3cb7830d',
 });
+
+const database = () => getFirestore(firestoreDatabaseId.value());
+
+function requireUid(request: CallableRequest): string {
+  if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  return request.auth.uid;
+}
+
+/**
+ * Books a seat (or a waitlist place) for the caller. Enforces ticket and event
+ * capacity. One instance, so that simultaneous bookings take turns in memory
+ * (see takeTurns) instead of fighting over the same documents.
+ */
+export const registerForEvent = onCall({ maxInstances: 1, concurrency: 250 }, (request) =>
+  booking.registerForEvent(database(), requireUid(request), request.data ?? {})
+);
+
+/** Approve, reject or cancel a registration, releasing or taking its seat. */
+export const setRegistrationStatus = onCall((request) =>
+  booking.setRegistrationStatus(database(), requireUid(request), request.data ?? {})
+);
+
+/** Gives a free seat to the next person on the waitlist. */
+export const promoteWaitlisted = onCall((request) =>
+  booking.promoteWaitlisted(database(), requireUid(request), request.data ?? {})
+);
 
 /**
  * Issues a server-signed QR pass for a registration.
@@ -32,7 +59,7 @@ export const issuePassToken = onCall({ secrets: [qrSigningKey] }, async (request
     throw new HttpsError('invalid-argument', 'registrationId is required.');
   }
 
-  const db = getFirestore(firestoreDatabaseId.value());
+  const db = database();
   const regRef = db.collection('registrations').doc(registrationId);
   const regSnap = await regRef.get();
   if (!regSnap.exists) {

@@ -1,7 +1,6 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import app from '../config/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../config/firebase';
 
-const functions = getFunctions(app);
 const issuePassTokenFn = httpsCallable<{ registrationId: string }, { token: string }>(functions, 'issuePassToken');
 
 /**

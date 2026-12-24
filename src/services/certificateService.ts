@@ -161,7 +161,7 @@ export async function issueCertificate(
     issuerName: event.certificateSettings?.issuerName || 'Event Convener',
     issuerDesignation: event.certificateSettings?.issuerDesignation || 'Operations Lead, EasyBook',
     organizationName: event.organizationName || 'EasyBook Verified Hub',
-    qrVerificationUrl: `${window.location.origin}/#verify/${ref.id}`,
+    qrVerificationUrl: `${window.location.origin}/verify/${ref.id}`,
     sessionsAttendedCount: eligibility.attendedCount,
     totalSessionsCount: eligibility.totalSessions,
     attendancePercentage: eligibility.percentage,
@@ -243,6 +243,11 @@ export async function verifyCertificate(identifier: string): Promise<{
     return { found: false, status: 'INVALID' };
   }
   return { found: true, certificate: cert, status: cert.status };
+}
+
+export async function getCertificateById(certId: string): Promise<CertificateRecord | null> {
+  const snap = await getDoc(doc(db, CERT_COLLECTION, certId));
+  return snap.exists() ? (snap.data() as CertificateRecord) : null;
 }
 
 export async function fetchCertificatesForEvent(eventId: string): Promise<CertificateRecord[]> {

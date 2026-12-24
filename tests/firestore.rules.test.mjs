@@ -173,40 +173,43 @@ describe('events', () => {
   });
 });
 
+describe('event lists the app runs', () => {
+  const open = ['PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'ONGOING', 'COMPLETED', 'CANCELLED'];
+  test('anyone lists public events, but not every event', async () => {
+    await assertSucceeds(getDocs(query(collection(anon(), 'events'), where('publishedStatus', 'in', open))));
+    await assertFails(getDocs(collection(as('alice'), 'events')));
+  });
+  test('organizer lists own events including drafts; admin lists all', async () => {
+    await assertSucceeds(getDocs(query(collection(as('org'), 'events'), where('organizerId', '==', 'org'))));
+    await assertFails(getDocs(query(collection(as('org2'), 'events'), where('organizerId', '==', 'org'))));
+    await assertSucceeds(getDocs(collection(as('admin'), 'events')));
+  });
+});
+
+describe('seat counters', () => {
+  test('organizers cannot write the counters the booking functions keep', async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'tickets', 't1'), { eventId: 'ev_open', capacity: 5, soldCount: 5 }));
+    await assertFails(updateDoc(doc(as('org'), 'tickets', 't1'), { soldCount: 0 }));
+    await assertFails(updateDoc(doc(as('org'), 'tickets', 't1'), { waitlistCount: 0 }));
+    await assertFails(updateDoc(doc(as('org'), 'events', 'ev_open'), { registeredCount: 0 }));
+    await assertFails(setDoc(doc(as('org'), 'tickets', 't2'), { eventId: 'ev_open', capacity: 5, soldCount: -5 }));
+    await assertSucceeds(updateDoc(doc(as('org'), 'tickets', 't1'), { capacity: 10 }));
+  });
+});
+
 describe('registrations', () => {
-  test('attendee registers for an open event as themselves', async () => {
-    await assertSucceeds(setDoc(doc(as('bob'), 'registrations', 'reg_bob'),
-      baseReg({ id: 'reg_bob', userId: 'bob' })));
+  test('nobody creates or deletes a registration directly; the booking function does', async () => {
+    for (const who of ['bob', 'org', 'admin']) {
+      await assertFails(setDoc(doc(as(who), 'registrations', 'reg_new'),
+        baseReg({ id: 'reg_new', userId: who, eventId: 'ev_auto', status: 'PENDING' })));
+    }
+    await assertFails(deleteDoc(doc(as('org'), 'registrations', 'reg_alice')));
   });
-  test('anonymous cannot register', async () => {
-    await assertFails(setDoc(doc(anon(), 'registrations', 'reg_x'), baseReg({ id: 'reg_x', userId: null })));
-  });
-  test('cannot register on behalf of someone else', async () => {
-    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b2'), baseReg({ id: 'reg_b2', userId: 'alice' })));
-  });
-  test('cannot self-approve when approval is required', async () => {
-    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b3'),
-      baseReg({ id: 'reg_b3', userId: 'bob', status: 'APPROVED' })));
-  });
-  test('auto-approve allowed when event does not require approval', async () => {
-    await assertSucceeds(setDoc(doc(as('bob'), 'registrations', 'reg_b4'),
-      baseReg({ id: 'reg_b4', userId: 'bob', eventId: 'ev_auto', status: 'APPROVED' })));
-  });
-  test('cannot attach a QR pass when registering (server-issued only)', async () => {
-    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b8'),
-      baseReg({ id: 'reg_b8', userId: 'bob', qrPayload: 'EB2.forged.sig' })));
-    await assertSucceeds(setDoc(doc(as('bob'), 'registrations', 'reg_b9'),
-      baseReg({ id: 'reg_b9', userId: 'bob', qrPayload: '' })));
-  });
-  test('cannot register already checked in or certificate-eligible', async () => {
-    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b5'),
-      baseReg({ id: 'reg_b5', userId: 'bob', physicalStatus: 'CHECKED_IN' })));
-    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b6'),
-      baseReg({ id: 'reg_b6', userId: 'bob', certificateEligible: true })));
-  });
-  test('cannot register for a draft event', async () => {
-    await assertFails(setDoc(doc(as('bob'), 'registrations', 'reg_b7'),
-      baseReg({ id: 'reg_b7', userId: 'bob', eventId: 'ev_draft', status: 'PENDING' })));
+  test('nobody changes a registration status directly', async () => {
+    for (const [who, status] of [['alice', 'CANCELLED'], ['alice', 'APPROVED'], ['regStaff', 'APPROVED'], ['org', 'APPROVED'], ['admin', 'REJECTED']]) {
+      await assertFails(updateDoc(doc(as(who), 'registrations', 'reg_alice'), { status, updatedAt: 'later' }));
+    }
   });
   test('attendee reads own registration; others cannot', async () => {
     await assertSucceeds(getDoc(doc(as('alice'), 'registrations', 'reg_alice')));
@@ -223,13 +226,8 @@ describe('registrations', () => {
     await assertSucceeds(getDoc(doc(as('regStaff'), 'registrations', 'reg_alice')));
     await assertSucceeds(getDoc(doc(as('checkStaff'), 'registrations', 'reg_alice')));
   });
-  test('attendee can cancel but not approve own registration', async () => {
-    await assertFails(updateDoc(doc(as('alice'), 'registrations', 'reg_alice'), { status: 'APPROVED' }));
+  test('attendee and registration staff cannot check anyone in', async () => {
     await assertFails(updateDoc(doc(as('alice'), 'registrations', 'reg_alice'), { physicalStatus: 'CHECKED_IN' }));
-    await assertSucceeds(updateDoc(doc(as('alice'), 'registrations', 'reg_alice'), { status: 'CANCELLED', updatedAt: 'later' }));
-  });
-  test('registration staff approve but cannot check in', async () => {
-    await assertSucceeds(updateDoc(doc(as('regStaff'), 'registrations', 'reg_alice'), { status: 'APPROVED', updatedAt: 'later' }));
     await assertFails(updateDoc(doc(as('regStaff'), 'registrations', 'reg_alice'), { physicalStatus: 'CHECKED_IN' }));
   });
   test('check-in staff check in but cannot approve', async () => {
@@ -243,13 +241,12 @@ describe('registrations', () => {
   });
   test('organizer of a different event cannot touch it', async () => {
     await assertFails(updateDoc(doc(as('org2'), 'registrations', 'reg_alice'), { status: 'REJECTED' }));
-    await assertFails(deleteDoc(doc(as('org2'), 'registrations', 'reg_alice')));
   });
-  test('event organizer can update anything but identity links, and delete', async () => {
+  test('event organizer can update anything but identity links and the seat', async () => {
     await assertSucceeds(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { certificateEligible: true }));
     await assertFails(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { userId: 'bob' }));
     await assertFails(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { qrPayload: 'EB2.other.sig' }));
-    await assertSucceeds(deleteDoc(doc(as('org'), 'registrations', 'reg_alice')));
+    await assertFails(updateDoc(doc(as('org'), 'registrations', 'reg_alice'), { ticketId: 't2' }));
   });
 });
 

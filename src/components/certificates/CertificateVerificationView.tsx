@@ -24,9 +24,14 @@ function idFromLocation(): string {
   return match ? decodeURIComponent(match[1]) : '';
 }
 
-export const CertificateVerificationView: React.FC = () => {
+interface CertificateVerificationViewProps {
+  /** Certificate id or number from the URL (/verify/:certificateId); looked up on load. */
+  initialId?: string;
+}
+
+export const CertificateVerificationView: React.FC<CertificateVerificationViewProps> = ({ initialId }) => {
   const { currentUser } = useAuth();
-  const [lookupId, setLookupId] = useState<string>(() => idFromLocation());
+  const [lookupId, setLookupId] = useState<string>(() => initialId || idFromLocation());
   const [result, setResult] = useState<{
     searched: boolean;
     found: boolean;
@@ -63,11 +68,12 @@ export const CertificateVerificationView: React.FC = () => {
     }
   };
 
-  // A scanned certificate QR opens #verify/<certificateId>: verify it straight away.
+  // Opened from a QR / share link (/verify/<id>, or legacy #verify/<id>): verify it straight away.
   useEffect(() => {
-    const fromUrl = idFromLocation();
+    const fromUrl = initialId || idFromLocation();
     if (fromUrl) handleSearch(undefined, fromUrl);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialId]);
 
   const handleDownload = async () => {
     if (result.cert) {

@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:rules": "firebase emulators:exec --only firestore --project easybook-rules-test \"node --test tests/firestore.rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project easybook-rules-test \"node --test tests/firestore.rules.test.mjs\"",
+    "test:booking": "firebase emulators:exec --only firestore --project easybook-rules-test \"npm --prefix functions run test:emulator\"",
+    "emulators": "npm --prefix functions run build && firebase emulators:start --only auth,firestore,functions"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -25,6 +27,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "react-router-dom": "^7.18.7",
     "vite": "^8.3.0"
   },
   "devDependencies": {
