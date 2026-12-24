@@ -6,11 +6,11 @@ import {
   QrCode,
   Award,
   Download,
-  Mail,
   Shield,
   Settings,
   Plus,
   Copy,
+  Pencil,
   ChevronDown,
   CheckCircle2,
   XCircle,
@@ -26,7 +26,6 @@ import {
   Registration,
   CertificateRecord,
   EventStaff,
-  CommunicationLog,
   AttendanceBlock,
   AttendanceRecord,
 } from '../../types';
@@ -47,7 +46,6 @@ import {
   issueCertificate,
 } from '../../services/certificateService';
 import { fetchStaffForEvent, assignStaffMember, removeStaffMember } from '../../services/staffService';
-import { fetchCommunicationsForEvent, sendCommunication } from '../../services/communicationService';
 import {
   exportAttendeesCsv,
   exportSessionAttendanceMatrixCsv,
@@ -61,6 +59,8 @@ import {
 } from '../../services/attendanceService';
 import { describeFirestoreError } from '../../services/firestoreUtils';
 import { AttendanceWorkspace } from '../../components/attendance/AttendanceWorkspace';
+import { EventEditModal } from '../../components/events/EventEditModal';
+import { describeCertificateRule } from '../../components/events/CertificateFields';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { useAuth } from '../../context/AuthContext';
@@ -79,14 +79,13 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'attendance' | 'attendees' | 'certificates' | 'comms' | 'staff' | 'exports' | 'settings'
+    'overview' | 'attendance' | 'attendees' | 'certificates' | 'staff' | 'exports' | 'settings'
   >('overview');
 
   // Event related states
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [staff, setStaff] = useState<EventStaff[]>([]);
-  const [comms, setComms] = useState<CommunicationLog[]>([]);
   const [blocks, setBlocks] = useState<AttendanceBlock[]>([]);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   /** Registration ids that meet the event's own certificate rule. */
@@ -97,13 +96,10 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
   // Modals
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffName, setNewStaffName] = useState('');
-  const [newStaffRole, setNewStaffRole] = useState<'CHECK_IN_STAFF' | 'ATTENDANCE_MANAGER' | 'REGISTRATION_STAFF'>('CHECK_IN_STAFF');
+  const [newStaffRole, setNewStaffRole] = useState<'CHECK_IN_STAFF' | 'ATTENDANCE_MANAGER'>('CHECK_IN_STAFF');
   const [showAddStaffModal, setShowAddStaffModal] = useState(false);
 
-  const [commSubject, setCommSubject] = useState('');
-  const [commContent, setCommContent] = useState('');
-  const [commType, setCommType] = useState<CommunicationLog['type']>('SESSION_ANNOUNCEMENT');
-  const [showSendCommModal, setShowSendCommModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
 
   // Attendees search & filter
   const [attendeeSearch, setAttendeeSearch] = useState('');
@@ -121,11 +117,10 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
       setSelectedEventId(activeId);
 
       if (activeId) {
-        const [regs, certs, stf, cms, blks, recs] = await Promise.all([
+        const [regs, certs, stf, blks, recs] = await Promise.all([
           fetchRegistrationsForEvent(activeId),
           fetchCertificatesForEvent(activeId),
           fetchStaffForEvent(activeId),
-          fetchCommunicationsForEvent(activeId),
           fetchBlocksForEvent(activeId),
           fetchRecordsForEvent(activeId),
         ]);
@@ -133,7 +128,6 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         setRegistrations(regs);
         setCertificates(certs);
         setStaff(stf);
-        setComms(cms);
         setBlocks(blks);
         setRecords(recs);
 
@@ -253,40 +247,14 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
     await loadAll();
   };
 
-  const handleSendCommSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentEvent || !commSubject) return;
-    try {
-      await sendCommunication(
-        currentEvent.id,
-        commType,
-        commSubject,
-        commContent,
-        'All Registered Attendees',
-        registrations.length,
-        { id: currentUser?.id || '', name: currentUser?.name || 'Organizer' }
-      );
-    } catch (err) {
-      console.error(err);
-      alert(`Announcement not logged: ${describeFirestoreError(err)}`);
-      return;
-    }
-    setShowSendCommModal(false);
-    setCommSubject('');
-    setCommContent('');
-    await loadAll();
-  };
-
   // Funnel analytics calculation
   // Rejected, cancelled and waitlisted people do not hold a seat.
   const totalRegistered = registrations.filter((r) => r.status === 'APPROVED' || r.status === 'PENDING').length;
   const totalCheckedIn = registrations.filter((r) => r.physicalStatus !== 'NOT_CHECKED_IN').length;
-  const attendedRequiredSessions = registrations.filter((r) => {
-    const recs = records.filter((rec) => rec.registrationId === r.id && rec.status === 'PRESENT');
-    return blocks.length > 0 && recs.length >= Math.ceil(blocks.length * 0.7);
-  }).length;
-  const certsEligibleCount = registrations.filter((r) => r.certificateEligible).length;
-  const certsIssuedCount = certificates.length;
+  const attendedIds = new Set(records.filter((r) => r.status === 'PRESENT').map((r) => r.registrationId));
+  const attendedCount = registrations.filter((r) => attendedIds.has(r.id)).length;
+  const pctOfRegistered = (count: number) => (totalRegistered ? Math.round((count / totalRegistered) * 100) : 0);
+  const certsIssuedCount = certificates.filter((c) => c.status === 'VALID').length;
 
   const filteredRegistrations = registrations.filter((r) => {
     const matchesQuery =
@@ -334,6 +302,15 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         {/* Action buttons */}
         <div className="flex flex-wrap items-center gap-2">
           <button
+            onClick={() => setShowEditModal(true)}
+            disabled={!currentEvent || loading}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-900 border border-slate-800 rounded-lg transition-colors disabled:opacity-40"
+          >
+            <Pencil className="w-3.5 h-3.5 text-slate-400" />
+            Edit
+          </button>
+
+          <button
             onClick={handleDuplicate}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-900 border border-slate-800 rounded-lg transition-colors"
             title="Duplicate event configuration with fresh IDs"
@@ -368,7 +345,6 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
           { id: 'attendance', label: 'Live Attendance & QR', icon: QrCode },
           { id: 'attendees', label: `Attendees & Teams (${registrations.length})`, icon: Users },
           { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
-          { id: 'comms', label: `Communications (${comms.length})`, icon: Mail },
           { id: 'staff', label: `Staff & Roles (${staff.length})`, icon: Shield },
           { id: 'exports', label: 'Data Exports', icon: FileSpreadsheet },
           { id: 'settings', label: 'Settings & Status', icon: Settings },
@@ -424,12 +400,12 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
 
             <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
               <span className="text-[10px] uppercase font-mono text-slate-500 tracking-wider">
-                Session Qualified
+                Attended a Session
               </span>
               <p className="text-2xl font-bold font-mono text-teal-300 mt-1">
-                {attendedRequiredSessions}
+                {attendedCount}
               </p>
-              <p className="text-[11px] text-slate-400 mt-1">Attended required block sessions</p>
+              <p className="text-[11px] text-slate-400 mt-1">Attended at least one session</p>
             </div>
 
             <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
@@ -452,21 +428,21 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
               Operational Conversion Funnel
             </h3>
             <p className="text-[11px] text-slate-400 mb-4">
-              Real calculations tracking participants through registration, physical entry, session compliance, and credential issuance.
+              How many registered people checked in, attended, qualified for a certificate and received one.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-center">
               {[
-                { stage: '1. Registered', count: totalRegistered, pct: 100, color: 'text-white' },
-                { stage: '2. Checked In', count: totalCheckedIn, pct: totalRegistered ? Math.round((totalCheckedIn / totalRegistered) * 100) : 0, color: 'text-emerald-400' },
-                { stage: '3. Sessions Done', count: attendedRequiredSessions, pct: totalCheckedIn ? Math.round((attendedRequiredSessions / totalCheckedIn) * 100) : 0, color: 'text-teal-300' },
-                { stage: '4. Cert Eligible', count: certsEligibleCount || attendedRequiredSessions, pct: 100, color: 'text-amber-400' },
-                { stage: '5. Issued', count: certsIssuedCount, pct: 100, color: 'text-emerald-400' },
+                { stage: '1. Registered', count: totalRegistered, color: 'text-white' },
+                { stage: '2. Checked In', count: totalCheckedIn, color: 'text-emerald-400' },
+                { stage: '3. Attended', count: attendedCount, color: 'text-teal-300' },
+                { stage: '4. Cert Eligible', count: eligibleIds.size, color: 'text-amber-400' },
+                { stage: '5. Issued', count: certsIssuedCount, color: 'text-emerald-400' },
               ].map((step, idx) => (
                 <div key={idx} className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
                   <span className="text-[10px] uppercase font-mono text-slate-500">{step.stage}</span>
                   <p className={`text-xl font-bold font-mono mt-1 ${step.color}`}>{step.count}</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{step.pct}% retention</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{pctOfRegistered(step.count)}% of registered</p>
                 </div>
               ))}
             </div>
@@ -631,11 +607,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
                 Rule-Based Certificate Engine
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Rule: {currentEvent.certificateSettings.criteria.rule} (
-                {currentEvent.certificateSettings.criteria.minSessions
-                  ? `Min ${currentEvent.certificateSettings.criteria.minSessions} sessions`
-                  : `${currentEvent.certificateSettings.criteria.minPercentage}% attendance`}
-                )
+                Rule: {describeCertificateRule(currentEvent.certificateSettings)}
               </p>
             </div>
 
@@ -721,52 +693,6 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         </div>
       )}
 
-      {/* TAB 5: COMMUNICATIONS */}
-      {activeTab === 'comms' && currentEvent && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div>
-              <h3 className="text-xs font-semibold text-white">Communications & Notification Dispatch</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Log official announcements, session calls, or certificate alerts. Email delivery is not configured yet, so
-                messages are recorded here but not sent to inboxes.
-              </p>
-            </div>
-            <button
-              onClick={() => setShowSendCommModal(true)}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg"
-            >
-              <Plus className="w-3.5 h-3.5" /> Compose Message
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {comms.map((c) => (
-              <div key={c.id} className="p-4 bg-slate-950 border border-slate-800 rounded-xl text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-emerald-400 font-semibold">
-                    [{c.type}]
-                  </span>
-                  <span className="text-slate-500 font-mono text-[10px]">
-                    {formatDateTime(c.sentAt)}
-                  </span>
-                </div>
-                <h4 className="font-semibold text-white text-sm">{c.subject}</h4>
-                <p className="text-slate-300 text-xs">{c.content}</p>
-                <div className="pt-2 border-t border-slate-900 flex items-center justify-between text-[10px] text-slate-500">
-                  <span>Sent by: {c.sentByName || c.sentBy}</span>
-                  <span>
-                    {c.status === 'LOGGED'
-                      ? `Logged for ${c.recipientCount} attendees (email delivery not configured)`
-                      : `${c.status === 'DELIVERED' ? 'Delivered' : 'Sent'} to ${c.recipientCount} attendees`}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* TAB 6: STAFF & ROLES */}
       {activeTab === 'staff' && currentEvent && (
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
@@ -774,7 +700,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
             <div>
               <h3 className="text-xs font-semibold text-white">Event-Scoped Staff & Permissions</h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Assign volunteers and managers with granular privileges for this event only.
+                Volunteers sign up first, then you add them here. They get a Check-in page for this event only, after reloading the site.
               </p>
             </div>
             <button
@@ -826,7 +752,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
           <div>
             <h3 className="text-xs font-semibold text-white">Full Operations Data Export Suite</h3>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Instantly export complete, verified CSV records for institutional reporting and archives.
+              Download this event's records as CSV files.
             </p>
           </div>
 
@@ -875,7 +801,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
             <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between">
               <div>
                 <h4 className="font-semibold text-white text-xs">Full Audit Log Trail</h4>
-                <p className="text-[11px] text-slate-400">Chronological cryptographic activity logs</p>
+                <p className="text-[11px] text-slate-400">Every check-in, session and certificate action, in order</p>
               </div>
               <button
                 onClick={async () => {
@@ -924,6 +850,15 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         </div>
       )}
 
+      {showEditModal && currentEvent && (
+        <EventEditModal
+          event={currentEvent}
+          sessionCount={blocks.length}
+          onClose={() => setShowEditModal(false)}
+          onSaved={() => loadAll(currentEvent.id)}
+        />
+      )}
+
       {/* ASSIGN STAFF MODAL */}
       <Modal
         isOpen={showAddStaffModal}
@@ -952,7 +887,7 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
               required
               value={newStaffEmail}
               onChange={(e) => setNewStaffEmail(e.target.value)}
-              placeholder="rahul@easybook.platform"
+              placeholder="The email they signed up with"
               className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
             />
           </div>
@@ -966,7 +901,6 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
             >
               <option value="CHECK_IN_STAFF">CHECK_IN_STAFF (QR scanning & re-entry)</option>
               <option value="ATTENDANCE_MANAGER">ATTENDANCE_MANAGER (Blocks & Mass Attendance)</option>
-              <option value="REGISTRATION_STAFF">REGISTRATION_STAFF (Review & approvals)</option>
             </select>
           </div>
 
@@ -988,70 +922,6 @@ export const OrganizerWorkspaceView: React.FC<OrganizerWorkspaceViewProps> = ({
         </form>
       </Modal>
 
-      {/* SEND COMM MODAL */}
-      <Modal
-        isOpen={showSendCommModal}
-        onClose={() => setShowSendCommModal(false)}
-        title="Compose Official Communication"
-        subtitle={`Event: ${currentEvent?.name}`}
-        maxWidth="lg"
-      >
-        <form onSubmit={handleSendCommSubmit} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-slate-300 mb-1">Message Type</label>
-            <select
-              value={commType}
-              onChange={(e) => setCommType(e.target.value as any)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
-            >
-              <option value="SESSION_ANNOUNCEMENT">SESSION_ANNOUNCEMENT</option>
-              <option value="REGISTRATION_CONFIRMATION">REGISTRATION_CONFIRMATION</option>
-              <option value="REMINDER">REMINDER</option>
-              <option value="CERTIFICATE_NOTIFICATION">CERTIFICATE_NOTIFICATION</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-slate-300 mb-1">Subject Header *</label>
-            <input
-              type="text"
-              required
-              value={commSubject}
-              onChange={(e) => setCommSubject(e.target.value)}
-              placeholder="e.g. Session 3 Prototype Demo Commencing at Main Hall"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 mb-1">Message Content *</label>
-            <textarea
-              rows={4}
-              required
-              value={commContent}
-              onChange={(e) => setCommContent(e.target.value)}
-              placeholder="Enter operational directive, room location, or certificate instructions..."
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded text-white"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowSendCommModal(false)}
-              className="px-3 py-1.5 text-slate-400 bg-slate-800 rounded"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded"
-            >
-              Log Announcement
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

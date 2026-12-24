@@ -160,7 +160,7 @@ export async function issueCertificate(
     issueDate: now,
     issuerName: event.certificateSettings?.issuerName || 'Event Convener',
     issuerDesignation: event.certificateSettings?.issuerDesignation || 'Operations Lead, EasyBook',
-    organizationName: event.organizationName || 'EasyBook Verified Hub',
+    organizationName: event.organizationName,
     qrVerificationUrl: `${window.location.origin}/verify/${ref.id}`,
     sessionsAttendedCount: eligibility.attendedCount,
     totalSessionsCount: eligibility.totalSessions,
